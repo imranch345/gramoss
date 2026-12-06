@@ -59,7 +59,7 @@ export async function GET(
     !user.isPrivate ||
     followRecord?.status === FollowStatus.ACCEPTED;
 
-  const [posts, savedPosts] = canViewContent
+  const [posts, savedPosts, activeStories] = canViewContent
     ? await Promise.all([
         prisma.post.findMany({
           where: { authorId: user.id },
@@ -135,8 +135,19 @@ export async function GET(
               take: 30,
             })
           : Promise.resolve([]),
+        prisma.story.findMany({
+          where: {
+            authorId: user.id,
+            expiresAt: { gt: new Date() },
+          },
+          include: {
+            views: viewerId ? { where: { viewerId }, select: { id: true } } : false,
+            _count: { select: { views: true } },
+          },
+          orderBy: { createdAt: "asc" },
+        }),
       ])
-    : [[], []];
+    : [[], [], []];
 
   const [hydratedPosts, hydratedSaved] = await Promise.all([
     hydratePosts(posts, viewerId),
@@ -145,6 +156,32 @@ export async function GET(
       viewerId
     ),
   ]);
+
+  const storyGroup =
+    activeStories.length > 0
+      ? {
+          author: {
+            id: user.id,
+            username: user.username,
+            displayName: user.displayName,
+            avatarUrl: user.avatarUrl,
+            isVerified: user.isVerified,
+            isPrivate: user.isPrivate,
+          },
+          hasUnviewed: activeStories.some((s) => !(s.views && s.views.length > 0)),
+          stories: activeStories.map((s) => ({
+            id: s.id,
+            mediaUrl: s.mediaUrl,
+            mediaType: s.mediaType,
+            caption: s.caption,
+            closeFriends: s.closeFriends,
+            createdAt: s.createdAt.toISOString(),
+            expiresAt: s.expiresAt.toISOString(),
+            isViewed: Boolean(s.views && s.views.length > 0),
+            viewsCount: s._count.views,
+          })),
+        }
+      : null;
 
   return NextResponse.json({
     profile: {
@@ -168,6 +205,7 @@ export async function GET(
     },
     posts: hydratedPosts,
     savedPosts: hydratedSaved,
+    storyGroup,
   });
 }
 

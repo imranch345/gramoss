@@ -18,6 +18,7 @@ export interface AuthUser {
 }
 
 export type ActiveDrawer = "none" | "search" | "notifications";
+export type PublishTarget = "POST" | "REEL" | "STORY";
 
 interface AppContextValue {
   user: AuthUser | null;
@@ -27,6 +28,8 @@ interface AppContextValue {
   activeDrawer: ActiveDrawer;
   setActiveDrawer: (d: ActiveDrawer) => void;
   createModalOpen: boolean;
+  createTarget: PublishTarget;
+  openCreateModal: (target?: PublishTarget) => void;
   setCreateModalOpen: (open: boolean) => void;
   activePostModal: PostDTO | null;
   setActivePostModal: (post: PostDTO | null) => void;
@@ -38,6 +41,8 @@ interface AppContextValue {
   logout: () => Promise<void>;
   feedVersion: number;
   bumpFeedVersion: () => void;
+  unreadNotifications: number;
+  refreshUnreadNotifications: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -45,19 +50,26 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
-  const [theme, setTheme] = useState<"light" | "dark">("dark");
+  const [theme, setTheme] = useState<"light" | "dark">("light");
   const [activeDrawer, setActiveDrawer] = useState<ActiveDrawer>("none");
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [createTarget, setCreateTarget] = useState<PublishTarget>("POST");
   const [activePostModal, setActivePostModal] = useState<PostDTO | null>(null);
   const [activeStoryModal, setActiveStoryModal] = useState<{
     groups: StoryGroupDTO[];
     startIndex: number;
   } | null>(null);
   const [feedVersion, setFeedVersion] = useState(0);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
 
   useEffect(() => {
     const stored = window.localStorage.getItem("gramoss-theme");
-    const nextTheme = stored === "light" ? "light" : "dark";
+    const nextTheme =
+      stored === "dark" || stored === "light"
+        ? stored
+        : window.matchMedia("(prefers-color-scheme: dark)").matches
+          ? "dark"
+          : "light";
     setTheme(nextTheme);
     document.documentElement.classList.toggle("dark", nextTheme === "dark");
   }, []);
@@ -71,12 +83,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const refreshUnreadNotifications = useCallback(async () => {
+    try {
+      const res = await fetch("/api/notifications", { cache: "no-store" });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          notifications: Array<{ isRead: boolean }>;
+        };
+        setUnreadNotifications(data.notifications.filter((n) => !n.isRead).length);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const refreshUser = useCallback(async () => {
     try {
       const res = await fetch("/api/auth/me", { cache: "no-store" });
       if (res.ok) {
         const data = (await res.json()) as { user: AuthUser | null };
         setUser(data.user);
+        if (data.user) {
+          void refreshUnreadNotifications();
+        } else {
+          setUnreadNotifications(0);
+        }
       } else {
         setUser(null);
       }
@@ -85,11 +116,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setLoadingUser(false);
     }
-  }, []);
+  }, [refreshUnreadNotifications]);
 
   useEffect(() => {
     void refreshUser();
   }, [refreshUser]);
+
+  const openCreateModal = useCallback((target: PublishTarget = "POST") => {
+    setCreateTarget(target);
+    setCreateModalOpen(true);
+  }, []);
 
   const logout = useCallback(async () => {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -111,6 +147,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         activeDrawer,
         setActiveDrawer,
         createModalOpen,
+        createTarget,
+        openCreateModal,
         setCreateModalOpen,
         activePostModal,
         setActivePostModal,
@@ -120,6 +158,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         logout,
         feedVersion,
         bumpFeedVersion,
+        unreadNotifications,
+        refreshUnreadNotifications,
       }}
     >
       {children}

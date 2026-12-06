@@ -270,6 +270,38 @@ export default function DirectInboxPage() {
               <Info className="h-6 w-6 text-[var(--ig-text-primary)]" />
             </div>
 
+            {!activeConvo.isAccepted && (
+              <div
+                className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3 text-xs"
+                style={{
+                  backgroundColor: "var(--ig-bg-secondary)",
+                  borderColor: "var(--ig-border)",
+                }}
+              >
+                <span className="text-[var(--ig-text-secondary)]">
+                  Accept message request from @{activePeer?.username || "user"}?
+                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await fetch("/api/direct/conversations", {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        conversationId: activeConvo.id,
+                        isAccepted: true,
+                      }),
+                    });
+                    setTab("primary");
+                    void loadConversations();
+                  }}
+                  className="rounded-lg bg-[#0095F6] px-3.5 py-1.5 font-semibold text-white hover:bg-[#1877F2]"
+                >
+                  Accept
+                </button>
+              </div>
+            )}
+
             {/* Message History */}
             <div className="flex-1 space-y-2.5 overflow-y-auto p-5">
               {messages.map((m) => {

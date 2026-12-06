@@ -132,8 +132,7 @@ export function NotificationsDrawer() {
                     <button
                       type="button"
                       onClick={() => handleFollowRequest("DECLINE_FOLLOW", n)}
-                      className="rounded-lg px-3 py-1.5 text-xs font-semibold"
-                      style={{ backgroundColor: "var(--ig-bg-elevated)" }}
+                      className="ig-btn-secondary rounded-lg px-3 py-1.5 text-xs font-semibold"
                     >
                       Delete
                     </button>

@@ -223,14 +223,23 @@ export function PostCard({
         className={`relative w-full overflow-hidden rounded-[4px] border bg-black select-none ${aspectClass}`}
         style={{ borderColor: "var(--ig-border)" }}
       >
-        {currentMedia && (
+        {currentMedia && currentMedia.type === "VIDEO" ? (
+          <video
+            src={currentMedia.url}
+            controls
+            playsInline
+            loop
+            className="h-full w-full object-cover"
+            style={{ filter: filterCss }}
+          />
+        ) : currentMedia ? (
           <img
             src={currentMedia.url}
             alt={currentMedia.altText || post.caption || post.author.username}
             className="h-full w-full object-cover"
             style={{ filter: filterCss }}
           />
-        )}
+        ) : null}
 
         {heartBurst && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">

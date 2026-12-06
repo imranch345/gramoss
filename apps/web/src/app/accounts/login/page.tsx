@@ -56,7 +56,7 @@ export default function LoginPage() {
         <div
           className="hidden md:flex h-[540px] w-[360px] flex-col justify-between overflow-hidden rounded-[38px] border-[6px] p-4 shadow-2xl"
           style={{
-            borderColor: "#262626",
+            borderColor: "var(--ig-border)",
             background:
               "linear-gradient(155deg, rgba(214,41,118,0.18), rgba(79,91,213,0.14))",
           }}

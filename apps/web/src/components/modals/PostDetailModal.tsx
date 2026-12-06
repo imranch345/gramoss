@@ -122,14 +122,24 @@ export function PostDetailModal() {
       >
         {/* Left Media */}
         <div className="relative flex flex-1 items-center justify-center bg-black">
-          {media && (
+          {media && media.type === "VIDEO" ? (
+            <video
+              src={media.url}
+              controls
+              autoPlay
+              loop
+              playsInline
+              className="max-h-full w-full object-contain"
+              style={{ filter: filterCss }}
+            />
+          ) : media ? (
             <img
               src={media.url}
               alt={media.altText || post.caption || post.author.username}
               className="max-h-full w-full object-contain"
               style={{ filter: filterCss }}
             />
-          )}
+          ) : null}
           {post.media.length > 1 && (
             <>
               {slideIdx > 0 && (

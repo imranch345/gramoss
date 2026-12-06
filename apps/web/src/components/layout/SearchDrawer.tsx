@@ -65,7 +65,7 @@ export function SearchDrawer() {
 
         <div
           className="flex items-center gap-2 rounded-lg px-3.5 py-2"
-          style={{ backgroundColor: "var(--ig-bg-elevated)" }}
+          style={{ backgroundColor: "var(--ig-bg-surface)" }}
         >
           <Search className="h-4 w-4 text-[var(--ig-text-secondary)]" />
           <input
