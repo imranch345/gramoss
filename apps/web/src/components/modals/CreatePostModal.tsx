@@ -16,18 +16,47 @@ interface StagedMedia {
 }
 
 function sanitizeMediaUrl(raw: string): string | null {
-  const trimmed = raw.trim();
+  const trimmed = raw.trim().replace(/[<>"'`]/g, "");
   if (!trimmed) return null;
-  if (trimmed.startsWith("/uploads/")) return trimmed;
+  if (/^\/uploads\/[a-zA-Z0-9._-]+$/.test(trimmed)) return trimmed;
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol === "https:" || parsed.protocol === "http:") {
-      return parsed.toString();
+      return parsed.href.replace(/[<>"'`]/g, "");
     }
     return null;
   } catch {
     return null;
   }
+}
+
+function MediaPreview({
+  item,
+  alt,
+  className,
+  style,
+  controls = false,
+}: {
+  item: StagedMedia;
+  alt: string;
+  className: string;
+  style?: React.CSSProperties;
+  controls?: boolean;
+}) {
+  const safeSrc = sanitizeMediaUrl(item.url);
+  if (!safeSrc) return null;
+  if (item.mediaType === "VIDEO") {
+    return (
+      <video
+        src={safeSrc}
+        controls={controls}
+        playsInline
+        className={className}
+        style={style}
+      />
+    );
+  }
+  return <img src={safeSrc} alt={alt} className={className} style={style} />;
 }
 
 export function CreatePostModal() {
@@ -401,22 +430,13 @@ export function CreatePostModal() {
         {step === "FILTER" && currentItem && (
           <div className="flex flex-col md:flex-row">
             <div className="relative flex h-[400px] flex-1 flex-col items-center justify-center bg-black p-2">
-              {currentItem.mediaType === "VIDEO" ? (
-                <video
-                  src={currentItem.url}
-                  controls
-                  playsInline
-                  className="max-h-full max-w-full object-contain"
-                  style={{ filter: activeFilterCss }}
-                />
-              ) : (
-                <img
-                  src={currentItem.url}
-                  alt="Preview"
-                  className="max-h-full max-w-full object-contain"
-                  style={{ filter: activeFilterCss }}
-                />
-              )}
+              <MediaPreview
+                item={currentItem}
+                alt="Preview"
+                controls
+                className="max-h-full max-w-full object-contain"
+                style={{ filter: activeFilterCss }}
+              />
 
               {/* Carousel Slide Strip */}
               {target === "POST" && items.length > 0 && (
@@ -430,11 +450,11 @@ export function CreatePostModal() {
                           idx === activeIdx ? "border-[#0095F6]" : "border-transparent"
                         }`}
                       >
-                        {item.mediaType === "VIDEO" ? (
-                          <video src={item.url} className="h-full w-full object-cover" />
-                        ) : (
-                          <img src={item.url} alt="" className="h-full w-full object-cover" />
-                        )}
+                        <MediaPreview
+                          item={item}
+                          alt=""
+                          className="h-full w-full object-cover"
+                        />
                       </button>
                       <button
                         type="button"
@@ -481,20 +501,12 @@ export function CreatePostModal() {
                         : "border-transparent"
                     }`}
                   >
-                    {currentItem.mediaType === "VIDEO" ? (
-                      <video
-                        src={currentItem.url}
-                        className="h-16 w-full rounded object-cover"
-                        style={{ filter: f.cssFilter }}
-                      />
-                    ) : (
-                      <img
-                        src={currentItem.url}
-                        alt={f.label}
-                        className="h-16 w-full rounded object-cover"
-                        style={{ filter: f.cssFilter }}
-                      />
-                    )}
+                    <MediaPreview
+                      item={currentItem}
+                      alt={f.label}
+                      className="h-16 w-full rounded object-cover"
+                      style={{ filter: f.cssFilter }}
+                    />
                     <span className="text-[11px]">{f.label}</span>
                   </button>
                 ))}
@@ -558,22 +570,13 @@ export function CreatePostModal() {
         {step === "DETAILS" && currentItem && (
           <div className="flex flex-col md:flex-row">
             <div className="flex h-[380px] flex-1 items-center justify-center bg-black p-2">
-              {currentItem.mediaType === "VIDEO" ? (
-                <video
-                  src={currentItem.url}
-                  controls
-                  playsInline
-                  className="max-h-full max-w-full object-contain"
-                  style={{ filter: activeFilterCss }}
-                />
-              ) : (
-                <img
-                  src={currentItem.url}
-                  alt="Preview"
-                  className="max-h-full max-w-full object-contain"
-                  style={{ filter: activeFilterCss }}
-                />
-              )}
+              <MediaPreview
+                item={currentItem}
+                alt="Preview"
+                controls
+                className="max-h-full max-w-full object-contain"
+                style={{ filter: activeFilterCss }}
+              />
             </div>
             <div
               className="w-full space-y-3 border-t p-4 md:w-[330px] md:border-l md:border-t-0"
