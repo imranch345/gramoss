@@ -1,0 +1,362 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  Bookmark,
+  LogOut,
+  Menu,
+  Moon,
+  Settings,
+  ShieldCheck,
+  Sun,
+} from "lucide-react";
+import {
+  BrandGlyph,
+  BrandWordmark,
+  CreateIcon,
+  ExploreIcon,
+  HeartIcon,
+  HomeIcon,
+  MessengerIcon,
+  ReelsIcon,
+  SearchIcon,
+} from "../icons/InstagramIcons";
+import { useApp } from "../providers/AppProvider";
+import { StoryRingAvatar } from "../feed/StoryRingAvatar";
+import { SearchDrawer } from "./SearchDrawer";
+import { NotificationsDrawer } from "./NotificationsDrawer";
+import { CreatePostModal } from "../modals/CreatePostModal";
+import { PostDetailModal } from "../modals/PostDetailModal";
+import { StoryViewerModal } from "../feed/StoryViewerModal";
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const {
+    user,
+    theme,
+    toggleTheme,
+    activeDrawer,
+    setActiveDrawer,
+    setCreateModalOpen,
+    logout,
+  } = useApp();
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  const isAuthRoute =
+    pathname.startsWith("/accounts/login") ||
+    pathname.startsWith("/accounts/emailsignup");
+
+  if (isAuthRoute) {
+    return <main className="min-h-screen">{children}</main>;
+  }
+
+  const collapsed = activeDrawer !== "none" || pathname.startsWith("/direct");
+
+  const toggleDrawer = (drawer: "search" | "notifications") => {
+    setActiveDrawer(activeDrawer === drawer ? "none" : drawer);
+  };
+
+  return (
+    <div className="min-h-screen">
+      {/* Desktop / Tablet Left Navigation Rail */}
+      <aside
+        className={`hidden md:flex fixed inset-y-0 left-0 z-30 flex-col justify-between border-r px-3 pb-5 pt-7 transition-all duration-200 ${
+          collapsed ? "w-[72px]" : "w-[72px] xl:w-[244px]"
+        }`}
+        style={{
+          backgroundColor: "var(--ig-bg-primary)",
+          borderColor: "var(--ig-border)",
+        }}
+      >
+        <div>
+          <Link
+            href="/"
+            onClick={() => setActiveDrawer("none")}
+            className="mb-6 flex h-12 items-center px-3"
+          >
+            {collapsed ? (
+              <BrandGlyph className="h-6 w-6" />
+            ) : (
+              <>
+                <span className="hidden xl:inline-flex">
+                  <BrandWordmark />
+                </span>
+                <span className="inline-flex xl:hidden">
+                  <BrandGlyph className="h-6 w-6" />
+                </span>
+              </>
+            )}
+          </Link>
+
+          <nav className="space-y-1.5">
+            <Link
+              href="/"
+              onClick={() => setActiveDrawer("none")}
+              className="flex items-center gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+            >
+              <HomeIcon filled={pathname === "/" && activeDrawer === "none"} />
+              {!collapsed && (
+                <span
+                  className={`hidden xl:inline ${
+                    pathname === "/" && activeDrawer === "none" ? "font-bold" : "font-normal"
+                  }`}
+                >
+                  Home
+                </span>
+              )}
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => toggleDrawer("search")}
+              className="flex w-full items-center gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+            >
+              <SearchIcon filled={activeDrawer === "search"} />
+              {!collapsed && <span className="hidden xl:inline font-normal">Search</span>}
+            </button>
+
+            <Link
+              href="/explore"
+              onClick={() => setActiveDrawer("none")}
+              className="flex items-center gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+            >
+              <ExploreIcon filled={pathname === "/explore"} />
+              {!collapsed && (
+                <span
+                  className={`hidden xl:inline ${
+                    pathname === "/explore" ? "font-bold" : "font-normal"
+                  }`}
+                >
+                  Explore
+                </span>
+              )}
+            </Link>
+
+            <Link
+              href="/reels"
+              onClick={() => setActiveDrawer("none")}
+              className="flex items-center gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+            >
+              <ReelsIcon filled={pathname === "/reels"} />
+              {!collapsed && (
+                <span
+                  className={`hidden xl:inline ${
+                    pathname === "/reels" ? "font-bold" : "font-normal"
+                  }`}
+                >
+                  Reels
+                </span>
+              )}
+            </Link>
+
+            <Link
+              href="/direct/inbox"
+              onClick={() => setActiveDrawer("none")}
+              className="flex items-center gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+            >
+              <MessengerIcon filled={pathname.startsWith("/direct")} />
+              {!collapsed && (
+                <span
+                  className={`hidden xl:inline ${
+                    pathname.startsWith("/direct") ? "font-bold" : "font-normal"
+                  }`}
+                >
+                  Messages
+                </span>
+              )}
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => toggleDrawer("notifications")}
+              className="flex w-full items-center gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+            >
+              <HeartIcon filled={activeDrawer === "notifications"} />
+              {!collapsed && (
+                <span className="hidden xl:inline font-normal">Notifications</span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCreateModalOpen(true)}
+              className="flex w-full items-center gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+            >
+              <CreateIcon />
+              {!collapsed && <span className="hidden xl:inline">Create</span>}
+            </button>
+
+            <Link
+              href={user ? `/${user.username}` : "/accounts/login"}
+              onClick={() => setActiveDrawer("none")}
+              className="flex items-center gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+            >
+              <StoryRingAvatar
+                src={user?.avatarUrl ?? null}
+                username={user?.username ?? "guest"}
+                size={24}
+              />
+              {!collapsed && (
+                <span
+                  className={`hidden xl:inline ${
+                    user && pathname === `/${user.username}` ? "font-bold" : "font-normal"
+                  }`}
+                >
+                  Profile
+                </span>
+              )}
+            </Link>
+          </nav>
+        </div>
+
+        {/* Bottom More Menu */}
+        <div className="relative">
+          {moreOpen && (
+            <div
+              className="absolute bottom-14 left-0 w-[266px] overflow-hidden rounded-2xl border p-2"
+              style={{
+                backgroundColor: "var(--ig-bg-elevated)",
+                borderColor: "var(--ig-border)",
+                boxShadow: "var(--ig-shadow)",
+              }}
+            >
+              <Link
+                href="/accounts/edit"
+                onClick={() => setMoreOpen(false)}
+                className="flex items-center gap-3 rounded-lg px-3.5 py-3 text-sm hover:bg-[var(--ig-hover-surface)]"
+              >
+                <Settings className="h-4 w-4" /> Settings
+              </Link>
+              <Link
+                href="/accounts/edit?tab=security"
+                onClick={() => setMoreOpen(false)}
+                className="flex items-center gap-3 rounded-lg px-3.5 py-3 text-sm hover:bg-[var(--ig-hover-surface)]"
+              >
+                <ShieldCheck className="h-4 w-4" /> Security & 2FA
+              </Link>
+              {user && (
+                <Link
+                  href={`/${user.username}?tab=saved`}
+                  onClick={() => setMoreOpen(false)}
+                  className="flex items-center gap-3 rounded-lg px-3.5 py-3 text-sm hover:bg-[var(--ig-hover-surface)]"
+                >
+                  <Bookmark className="h-4 w-4" /> Saved
+                </Link>
+              )}
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="flex w-full items-center gap-3 rounded-lg px-3.5 py-3 text-left text-sm hover:bg-[var(--ig-hover-surface)]"
+              >
+                {theme === "dark" ? (
+                  <Sun className="h-4 w-4" />
+                ) : (
+                  <Moon className="h-4 w-4" />
+                )}
+                Switch appearance ({theme === "dark" ? "Light" : "Dark"})
+              </button>
+              <div
+                className="my-1.5 border-t"
+                style={{ borderColor: "var(--ig-border)" }}
+              />
+              {user ? (
+                <button
+                  type="button"
+                  onClick={logout}
+                  className="flex w-full items-center gap-3 rounded-lg px-3.5 py-3 text-left text-sm text-[#ED4956] hover:bg-[var(--ig-hover-surface)]"
+                >
+                  <LogOut className="h-4 w-4" /> Log out
+                </button>
+              ) : (
+                <Link
+                  href="/accounts/login"
+                  onClick={() => setMoreOpen(false)}
+                  className="flex items-center gap-3 rounded-lg px-3.5 py-3 text-sm text-[#0095F6] hover:bg-[var(--ig-hover-surface)]"
+                >
+                  Log in
+                </Link>
+              )}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setMoreOpen((o) => !o)}
+            className="flex w-full items-center gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+          >
+            <Menu className="h-6 w-6" />
+            {!collapsed && <span className="hidden xl:inline">More</span>}
+          </button>
+        </div>
+      </aside>
+
+      {/* Mobile Top Header */}
+      <header
+        className="fixed inset-x-0 top-0 z-30 flex h-[60px] items-center justify-between border-b px-4 md:hidden"
+        style={{
+          backgroundColor: "var(--ig-bg-primary)",
+          borderColor: "var(--ig-border)",
+        }}
+      >
+        <Link href="/">
+          <BrandWordmark />
+        </Link>
+        <div className="flex items-center gap-5">
+          <button type="button" onClick={() => toggleDrawer("notifications")}>
+            <HeartIcon filled={activeDrawer === "notifications"} />
+          </button>
+          <Link href="/direct/inbox">
+            <MessengerIcon filled={pathname.startsWith("/direct")} />
+          </Link>
+        </div>
+      </header>
+
+      {/* Mobile Bottom Tab Bar */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-30 flex h-[49px] items-center justify-around border-t md:hidden"
+        style={{
+          backgroundColor: "var(--ig-bg-primary)",
+          borderColor: "var(--ig-border)",
+        }}
+      >
+        <Link href="/" onClick={() => setActiveDrawer("none")}>
+          <HomeIcon filled={pathname === "/"} />
+        </Link>
+        <Link href="/explore" onClick={() => setActiveDrawer("none")}>
+          <ExploreIcon filled={pathname === "/explore"} />
+        </Link>
+        <button type="button" onClick={() => setCreateModalOpen(true)}>
+          <CreateIcon />
+        </button>
+        <Link href="/reels" onClick={() => setActiveDrawer("none")}>
+          <ReelsIcon filled={pathname === "/reels"} />
+        </Link>
+        <Link href={user ? `/${user.username}` : "/accounts/login"}>
+          <StoryRingAvatar
+            src={user?.avatarUrl ?? null}
+            username={user?.username ?? "guest"}
+            size={24}
+          />
+        </Link>
+      </nav>
+
+      {/* Drawers & Global Modals */}
+      <SearchDrawer />
+      <NotificationsDrawer />
+      <CreatePostModal />
+      <PostDetailModal />
+      <StoryViewerModal />
+
+      {/* Main Content */}
+      <div
+        className={`min-h-screen pb-16 pt-[60px] md:pb-0 md:pt-0 ${
+          collapsed ? "md:pl-[72px]" : "md:pl-[72px] xl:pl-[244px]"
+        }`}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}

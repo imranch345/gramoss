@@ -1,0 +1,67 @@
+import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
+
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+
+export interface ValidatedUpload {
+  extension: string;
+  mediaType: "IMAGE" | "VIDEO";
+  mimeType: string;
+}
+
+export function inspectMagicBytes(buf: Buffer): ValidatedUpload | null {
+  if (buf.length < 12) return null;
+
+  // JPEG: FF D8 FF
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return { extension: "jpg", mediaType: "IMAGE", mimeType: "image/jpeg" };
+  }
+  // PNG: 89 50 4E 47
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+    return { extension: "png", mediaType: "IMAGE", mimeType: "image/png" };
+  }
+  // WEBP: RIFF....WEBP
+  if (
+    buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buf.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
+    return { extension: "webp", mediaType: "IMAGE", mimeType: "image/webp" };
+  }
+  // MP4 / MOV: ....ftyp
+  if (buf.subarray(4, 8).toString("ascii") === "ftyp") {
+    return { extension: "mp4", mediaType: "VIDEO", mimeType: "video/mp4" };
+  }
+  return null;
+}
+
+export async function saveValidatedUpload(file: File): Promise<{
+  url: string;
+  mediaType: "IMAGE" | "VIDEO";
+}> {
+  const arrayBuffer = await file.arrayBuffer();
+  const buffer = Buffer.from(arrayBuffer);
+
+  const inspected = inspectMagicBytes(buffer);
+  if (!inspected) {
+    throw new Error("Unsupported or invalid media file signature");
+  }
+
+  const maxSize = inspected.mediaType === "VIDEO" ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
+  if (buffer.length > maxSize) {
+    throw new Error(
+      `File exceeds maximum size (${inspected.mediaType === "VIDEO" ? "50MB" : "10MB"})`
+    );
+  }
+
+  const filename = `${crypto.randomUUID()}.${inspected.extension}`;
+  const uploadsDir = path.join(process.cwd(), "public", "uploads");
+  await fs.mkdir(uploadsDir, { recursive: true });
+  await fs.writeFile(path.join(uploadsDir, filename), buffer);
+
+  return {
+    url: `/uploads/${filename}`,
+    mediaType: inspected.mediaType,
+  };
+}

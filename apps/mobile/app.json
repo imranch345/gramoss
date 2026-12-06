@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "GramOSS",
+    "slug": "gramoss",
+    "version": "0.1.0",
+    "scheme": "gramoss",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "org.gramoss.app"
+    },
+    "android": {
+      "package": "org.gramoss.app"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store"
+    ]
+  }
+}

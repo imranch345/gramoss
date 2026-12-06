@@ -1,0 +1,33 @@
+{
+  "name": "gramoss",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Open-source, pixel-accurate social photo & short-video platform (Web + Mobile) built with Next.js, Expo, TypeScript, PostgreSQL, Prisma, and Redis.",
+  "license": "MIT",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "overrides": {
+    "react": "19.0.0",
+    "react-dom": "19.0.0"
+  },
+  "scripts": {
+    "dev": "npm run dev --workspace=@gramoss/web",
+    "dev:mobile": "npm run start --workspace=@gramoss/mobile",
+    "build": "npm run build --workspace=@gramoss/shared && npm run build --workspace=@gramoss/db && npm run build --workspace=@gramoss/web",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "db:generate": "npm run db:generate --workspace=@gramoss/db",
+    "db:push": "npm run db:push --workspace=@gramoss/db",
+    "db:migrate": "npm run db:migrate --workspace=@gramoss/db",
+    "db:seed": "npm run db:seed --workspace=@gramoss/db",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}

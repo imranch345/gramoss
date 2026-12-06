@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+:root {
+  --ig-bg-primary: #ffffff;
+  --ig-bg-secondary: #fafafa;
+  --ig-bg-elevated: #ffffff;
+  --ig-bg-banner: #efefef;
+  --ig-text-primary: #000000;
+  --ig-text-secondary: #737373;
+  --ig-text-link: #00376b;
+  --ig-border: #dbdbdb;
+  --ig-border-light: #efefef;
+  --ig-accent-blue: #0095f6;
+  --ig-accent-blue-hover: #1877f2;
+  --ig-danger: #ed4956;
+  --ig-hover-surface: rgba(0, 0, 0, 0.05);
+  --ig-bubble-other: #efefef;
+  --ig-bubble-self: #3797f0;
+  --ig-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+html.dark {
+  --ig-bg-primary: #000000;
+  --ig-bg-secondary: #121212;
+  --ig-bg-elevated: #262626;
+  --ig-bg-banner: #262626;
+  --ig-text-primary: #f5f5f5;
+  --ig-text-secondary: #a8a8a8;
+  --ig-text-link: #e0f1ff;
+  --ig-border: #262626;
+  --ig-border-light: #363636;
+  --ig-accent-blue: #0095f6;
+  --ig-accent-blue-hover: #1877f2;
+  --ig-danger: #ed4956;
+  --ig-hover-surface: rgba(255, 255, 255, 0.1);
+  --ig-bubble-other: #262626;
+  --ig-bubble-self: #3797f0;
+  --ig-shadow: 0 4px 20px rgba(0, 0, 0, 0.55);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--ig-bg-primary);
+  color: var(--ig-text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  margin: 0;
+  padding: 0;
+}
+
+.ig-story-ring {
+  background: linear-gradient(
+    45deg,
+    #feda75 0%,
+    #fa7e1e 25%,
+    #d62976 50%,
+    #962fbf 75%,
+    #4f5bd5 100%
+  );
+}
+
+.ig-story-ring-close {
+  background: linear-gradient(45deg, #2cd447 0%, #19b63a 100%);
+}
+
+.ig-story-ring-seen {
+  background: var(--ig-border);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes ig-heart-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  18% {
+    opacity: 0.95;
+    transform: scale(1.22);
+  }
+  34% {
+    opacity: 0.95;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.06);
+  }
+  80% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+.animate-ig-heart {
+  animation: ig-heart-burst 900ms ease-out forwards;
+}
