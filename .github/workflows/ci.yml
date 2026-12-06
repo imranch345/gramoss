@@ -17,10 +17,17 @@ jobs:
           cache: "npm"
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          npm ci
+          LIGHTNINGCSS_VER=$(node -p "require('./node_modules/lightningcss/package.json').version")
+          OXIDE_VER=$(node -p "require('./node_modules/@tailwindcss/oxide/package.json').version")
+          npm install --no-save --no-audit --no-fund "lightningcss-linux-x64-gnu@${LIGHTNINGCSS_VER}" "@tailwindcss/oxide-linux-x64-gnu@${OXIDE_VER}"
 
       - name: Generate Prisma client
         run: npm run db:generate
+
+      - name: Build shared workspace packages
+        run: npm run build --workspace=@gramoss/shared && npm run build --workspace=@gramoss/db
 
       - name: Typecheck
         run: npm run typecheck

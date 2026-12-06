@@ -17,7 +17,7 @@
     "dev:mobile": "npm run start --workspace=@gramoss/mobile",
     "build": "npm run build --workspace=@gramoss/shared && npm run build --workspace=@gramoss/db && npm run build --workspace=@gramoss/web",
     "lint": "npm run lint --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run build --workspace=@gramoss/shared && npm run build --workspace=@gramoss/db && npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "db:generate": "npm run db:generate --workspace=@gramoss/db",
     "db:push": "npm run db:push --workspace=@gramoss/db",
