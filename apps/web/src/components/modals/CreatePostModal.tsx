@@ -15,6 +15,21 @@ interface StagedMedia {
   altText: string;
 }
 
+function sanitizeMediaUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("/uploads/")) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function CreatePostModal() {
   const {
     createModalOpen,
@@ -126,13 +141,17 @@ export function CreatePostModal() {
   };
 
   const addUrlItem = () => {
-    const trimmed = urlInput.trim();
-    if (!trimmed) return;
-    const isVideo = /\.(mp4|mov|webm)(\?|$)/i.test(trimmed);
+    const safeUrl = sanitizeMediaUrl(urlInput);
+    if (!safeUrl) {
+      setError("Enter a valid http:// or https:// media URL");
+      return;
+    }
+    setError(null);
+    const isVideo = /\.(mp4|mov|webm)(\?|$)/i.test(safeUrl);
     setItems((prev) => [
       ...prev,
       {
-        url: trimmed,
+        url: safeUrl,
         mediaType: isVideo ? "VIDEO" : "IMAGE",
         filterName: "normal",
         altText: "",
