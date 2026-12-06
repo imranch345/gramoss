@@ -2,7 +2,7 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Copy, Film, Heart, MessageCircle } from "lucide-react";
+import { Copy, Film, Heart, MessageCircle, Search } from "lucide-react";
 import { formatCompactCount, type PostDTO } from "@gramoss/shared";
 import { useApp } from "@/components/providers/AppProvider";
 
@@ -12,7 +12,7 @@ function ExploreContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const activeTag = searchParams.get("tag") || "all";
-  const { setActivePostModal } = useApp();
+  const { setActivePostModal, setActiveDrawer } = useApp();
   const [posts, setPosts] = useState<PostDTO[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -30,6 +30,17 @@ function ExploreContent() {
 
   return (
     <div className="mx-auto max-w-[975px] px-1 py-4 md:px-5 md:py-6">
+      {/* Mobile Search Trigger */}
+      <button
+        type="button"
+        onClick={() => setActiveDrawer("search")}
+        className="mb-3 flex w-full items-center gap-2.5 rounded-lg px-3.5 py-2 text-sm text-[var(--ig-text-secondary)] md:hidden"
+        style={{ backgroundColor: "var(--ig-bg-surface)" }}
+      >
+        <Search className="h-4 w-4" />
+        <span>Search</span>
+      </button>
+
       {/* Filter Tag Bar */}
       <div className="no-scrollbar mb-4 flex gap-2 overflow-x-auto px-2 md:px-0">
         {FEATURED_TAGS.map((tag) => {
@@ -44,7 +55,7 @@ function ExploreContent() {
               className={`shrink-0 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 selected
                   ? "bg-[var(--ig-text-primary)] text-[var(--ig-bg-primary)]"
-                  : "bg-[var(--ig-bg-elevated)] hover:opacity-80"
+                  : "ig-btn-secondary"
               }`}
             >
               {tag === "all" ? "For You" : `#${tag}`}
@@ -58,7 +69,7 @@ function ExploreContent() {
           {Array.from({ length: 9 }).map((_, i) => (
             <div
               key={i}
-              className="aspect-square animate-pulse bg-[var(--ig-bg-elevated)]"
+              className="aspect-square animate-pulse bg-[var(--ig-bg-surface)]"
             />
           ))}
         </div>
@@ -81,13 +92,21 @@ function ExploreContent() {
                   isTallTile ? "row-span-2 aspect-[1/2]" : "aspect-square"
                 }`}
               >
-                {firstMedia && (
+                {firstMedia && firstMedia.type === "VIDEO" ? (
+                  <video
+                    src={firstMedia.url}
+                    muted
+                    playsInline
+                    preload="metadata"
+                    className="h-full w-full object-cover"
+                  />
+                ) : firstMedia ? (
                   <img
                     src={firstMedia.url}
                     alt={firstMedia.altText || post.caption || "Explore media"}
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                   />
-                )}
+                ) : null}
 
                 {/* Corner Type Indicator */}
                 <div className="absolute right-2.5 top-2.5 text-white drop-shadow">

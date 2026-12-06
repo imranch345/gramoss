@@ -44,7 +44,7 @@ export function StoryRingAvatar({
     <div
       className="flex h-full w-full items-center justify-center rounded-full font-semibold uppercase"
       style={{
-        backgroundColor: "var(--ig-bg-elevated)",
+        backgroundColor: "var(--ig-bg-surface)",
         color: "var(--ig-text-primary)",
         fontSize: Math.max(11, Math.round(size * 0.34)),
       }}

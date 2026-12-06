@@ -128,3 +128,35 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ conversationId: created.id }, { status: 201 });
 }
+
+const updateMembershipSchema = z.object({
+  conversationId: z.string().cuid(),
+  isAccepted: z.boolean().optional(),
+  isGeneral: z.boolean().optional(),
+});
+
+export async function PATCH(req: NextRequest) {
+  const guard = await guardMutation(req, "write");
+  if (!guard.ok) return guard.response;
+
+  const parsed = await parseBody(req, updateMembershipSchema);
+  if (!parsed.ok) return parsed.response;
+
+  const updated = await prisma.conversationParticipant.updateMany({
+    where: {
+      conversationId: parsed.data.conversationId,
+      userId: guard.auth.user.id,
+    },
+    data: {
+      ...(parsed.data.isAccepted !== undefined && {
+        isAccepted: parsed.data.isAccepted,
+      }),
+      ...(parsed.data.isGeneral !== undefined && {
+        isGeneral: parsed.data.isGeneral,
+      }),
+    },
+  });
+
+  if (updated.count === 0) return jsonError("Conversation not found", 404);
+  return NextResponse.json({ ok: true });
+}

@@ -56,10 +56,40 @@ export default function ReelsPage() {
     }
   };
 
+  const toggleFollowAuthor = async (reel: PostDTO) => {
+    if (!user) {
+      window.location.href = "/accounts/login";
+      return;
+    }
+    const res = await fetch(`/api/users/${encodeURIComponent(reel.author.username)}/follow`, {
+      method: "POST",
+    });
+    if (res.ok) {
+      const data = (await res.json()) as {
+        isFollowing: boolean;
+        followStatus: "ACCEPTED" | "PENDING" | null;
+      };
+      setReels((prev) =>
+        prev.map((r) =>
+          r.author.id === reel.author.id
+            ? {
+                ...r,
+                author: {
+                  ...r.author,
+                  isFollowing: data.isFollowing,
+                  followStatus: data.followStatus,
+                },
+              }
+            : r
+        )
+      );
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex h-[calc(100vh-80px)] items-center justify-center">
-        <div className="h-[82vh] w-[380px] animate-pulse rounded-xl bg-[var(--ig-bg-elevated)]" />
+        <div className="h-[82vh] w-[380px] animate-pulse rounded-xl bg-[var(--ig-bg-surface)]" />
       </div>
     );
   }
@@ -73,6 +103,7 @@ export default function ReelsPage() {
       ) : (
         reels.map((reel) => {
           const media = reel.media[0];
+          const isOwn = user?.id === reel.author.id;
           return (
             <div
               key={reel.id}
@@ -125,12 +156,19 @@ export default function ReelsPage() {
                       <span className="text-sm font-semibold">{reel.author.username}</span>
                       {reel.author.isVerified && <VerifiedBadge className="h-3.5 w-3.5" />}
                     </Link>
-                    <Link
-                      href={`/${reel.author.username}`}
-                      className="rounded-md border border-white/60 px-2.5 py-0.5 text-xs font-semibold hover:bg-white/15"
-                    >
-                      View profile
-                    </Link>
+                    {!isOwn && (
+                      <button
+                        type="button"
+                        onClick={() => void toggleFollowAuthor(reel)}
+                        className="rounded-md border border-white/60 px-2.5 py-0.5 text-xs font-semibold hover:bg-white/15"
+                      >
+                        {reel.author.isFollowing
+                          ? "Following"
+                          : reel.author.followStatus === "PENDING"
+                            ? "Requested"
+                            : "Follow"}
+                      </button>
+                    )}
                   </div>
 
                   {reel.caption && (

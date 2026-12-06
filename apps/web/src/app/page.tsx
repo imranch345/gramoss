@@ -97,10 +97,10 @@ export default function HomePage() {
             {[1, 2].map((skeleton) => (
               <div key={skeleton} className="animate-pulse space-y-3">
                 <div className="flex items-center gap-3">
-                  <div className="h-8 w-8 rounded-full bg-[var(--ig-bg-elevated)]" />
-                  <div className="h-3 w-32 rounded bg-[var(--ig-bg-elevated)]" />
+                  <div className="h-8 w-8 rounded-full bg-[var(--ig-bg-surface)]" />
+                  <div className="h-3 w-32 rounded bg-[var(--ig-bg-surface)]" />
                 </div>
-                <div className="aspect-square w-full rounded bg-[var(--ig-bg-elevated)]" />
+                <div className="aspect-square w-full rounded bg-[var(--ig-bg-surface)]" />
               </div>
             ))}
           </div>
@@ -147,7 +147,7 @@ export default function HomePage() {
             </Link>
             <Link
               href="/accounts/login"
-              className="text-xs font-semibold text-[#0095F6] hover:text-white"
+              className="text-xs font-semibold text-[#0095F6] hover:opacity-60"
             >
               Switch
             </Link>
@@ -167,8 +167,7 @@ export default function HomePage() {
               </Link>
               <Link
                 href="/accounts/emailsignup"
-                className="flex-1 rounded-lg py-2 text-center text-xs font-semibold"
-                style={{ backgroundColor: "var(--ig-bg-elevated)" }}
+                className="ig-btn-secondary flex-1 rounded-lg py-2 text-center text-xs font-semibold"
               >
                 Sign up
               </Link>
@@ -230,7 +229,7 @@ export default function HomePage() {
             <Link href="/accounts/edit" className="hover:underline">Privacy</Link> ·
             <Link href="/accounts/edit?tab=security" className="hover:underline">Security</Link> ·
             <a
-              href="https://github.com"
+              href="https://github.com/lagnevertech/gramoss"
               target="_blank"
               rel="noreferrer"
               className="hover:underline"

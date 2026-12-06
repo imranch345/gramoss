@@ -14,7 +14,7 @@ export function StoryViewerModal() {
   const [progress, setProgress] = useState(0);
   const [replyText, setReplyText] = useState("");
   const [liked, setLiked] = useState(false);
-  const [sentNotice, setSentNotice] = useState(false);
+  const [sentNotice, setSentNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (activeStoryModal) {
@@ -22,6 +22,7 @@ export function StoryViewerModal() {
       setStoryIdx(0);
       setProgress(0);
       setPaused(false);
+      setLiked(false);
     }
   }, [activeStoryModal]);
 
@@ -56,6 +57,17 @@ export function StoryViewerModal() {
   }, [activeStoryModal, storyIdx, groupIdx]);
 
   useEffect(() => {
+    if (!activeStoryModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setActiveStoryModal(null);
+      else if (e.key === "ArrowRight") goNext();
+      else if (e.key === "ArrowLeft") goPrev();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeStoryModal, goNext, goPrev, setActiveStoryModal]);
+
+  useEffect(() => {
     if (!currentStory || !user) return;
     void fetch(`/api/stories/${currentStory.id}/view`, { method: "POST" }).catch(() => {});
   }, [currentStory, user]);
@@ -76,12 +88,38 @@ export function StoryViewerModal() {
 
   if (!activeStoryModal || !currentGroup || !currentStory) return null;
 
+  const isOwnStory = user?.id === currentGroup.author.id;
+
   const sendReply = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!replyText.trim()) return;
+    const trimmed = replyText.trim();
+    if (!trimmed) return;
+    if (!user) {
+      window.location.href = "/accounts/login";
+      return;
+    }
     setReplyText("");
-    setSentNotice(true);
-    setTimeout(() => setSentNotice(false), 1800);
+    try {
+      const convoRes = await fetch("/api/direct/conversations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recipientUsername: currentGroup.author.username }),
+      });
+      if (convoRes.ok) {
+        const { conversationId } = (await convoRes.json()) as { conversationId: string };
+        await fetch(`/api/direct/conversations/${conversationId}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: `Replied to your story: ${trimmed}` }),
+        });
+        setSentNotice("Reply sent to Direct");
+      } else {
+        setSentNotice("Could not send reply");
+      }
+    } catch {
+      setSentNotice("Could not send reply");
+    }
+    setTimeout(() => setSentNotice(null), 2000);
   };
 
   return (
@@ -105,11 +143,22 @@ export function StoryViewerModal() {
       </button>
 
       <div className="relative h-full max-h-[840px] w-full max-w-[440px] overflow-hidden bg-black md:h-[88vh] md:rounded-lg">
-        <img
-          src={currentStory.mediaUrl}
-          alt={currentStory.caption || currentGroup.author.username}
-          className="h-full w-full object-cover"
-        />
+        {currentStory.mediaType === "VIDEO" ? (
+          <video
+            key={currentStory.id}
+            src={currentStory.mediaUrl}
+            autoPlay={!paused}
+            loop
+            playsInline
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <img
+            src={currentStory.mediaUrl}
+            alt={currentStory.caption || currentGroup.author.username}
+            className="h-full w-full object-cover"
+          />
+        )}
 
         {/* Top gradient + progress bars */}
         <div className="absolute inset-x-0 top-0 bg-gradient-to-b from-black/75 via-black/30 to-transparent p-3 pt-3">
@@ -181,31 +230,37 @@ export function StoryViewerModal() {
           )}
           {sentNotice && (
             <div className="mb-2 text-center text-xs font-medium text-[#0095F6]">
-              Reply sent
+              {sentNotice}
             </div>
           )}
-          <form onSubmit={sendReply} className="flex items-center gap-3">
-            <input
-              type="text"
-              value={replyText}
-              onFocus={() => setPaused(true)}
-              onBlur={() => setPaused(false)}
-              onChange={(e) => setReplyText(e.target.value)}
-              placeholder={`Reply to ${currentGroup.author.username}...`}
-              className="flex-1 rounded-full border border-white/40 bg-black/30 px-4 py-2 text-sm text-white placeholder:text-white/70 focus:border-white focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={() => setLiked((l) => !l)}
-              aria-label="Like story"
-              className="text-white transition-transform active:scale-125"
-            >
-              <HeartIcon filled={liked} className="h-6 w-6" />
-            </button>
-            <button type="submit" aria-label="Send reply" className="text-white">
-              <ShareIcon className="h-6 w-6" />
-            </button>
-          </form>
+          {isOwnStory ? (
+            <div className="text-center text-xs text-white/80">
+              Seen by {currentStory.viewsCount}
+            </div>
+          ) : (
+            <form onSubmit={sendReply} className="flex items-center gap-3">
+              <input
+                type="text"
+                value={replyText}
+                onFocus={() => setPaused(true)}
+                onBlur={() => setPaused(false)}
+                onChange={(e) => setReplyText(e.target.value)}
+                placeholder={`Reply to ${currentGroup.author.username}...`}
+                className="flex-1 rounded-full border border-white/40 bg-black/30 px-4 py-2 text-sm text-white placeholder:text-white/70 focus:border-white focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setLiked((l) => !l)}
+                aria-label="Like story"
+                className="text-white transition-transform active:scale-125"
+              >
+                <HeartIcon filled={liked} className="h-6 w-6" />
+              </button>
+              <button type="submit" aria-label="Send reply" className="text-white">
+                <ShareIcon className="h-6 w-6" />
+              </button>
+            </form>
+          )}
         </div>
       </div>
 

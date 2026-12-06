@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -39,10 +39,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     toggleTheme,
     activeDrawer,
     setActiveDrawer,
-    setCreateModalOpen,
+    openCreateModal,
     logout,
+    unreadNotifications,
+    refreshUnreadNotifications,
   } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
+
+  useEffect(() => {
+    if (activeDrawer === "notifications" && user) {
+      void refreshUnreadNotifications();
+    }
+  }, [activeDrawer, user, refreshUnreadNotifications]);
 
   const isAuthRoute =
     pathname.startsWith("/accounts/login") ||
@@ -53,17 +61,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   const collapsed = activeDrawer !== "none" || pathname.startsWith("/direct");
+  const showFloatingMessages =
+    Boolean(user) && !pathname.startsWith("/direct") && !pathname.startsWith("/reels");
 
   const toggleDrawer = (drawer: "search" | "notifications") => {
+    setMoreOpen(false);
     setActiveDrawer(activeDrawer === drawer ? "none" : drawer);
   };
 
   return (
     <div className="min-h-screen">
-      {/* Desktop / Tablet Left Navigation Rail */}
+      {/* Desktop / Tablet Left Navigation Rail (72px rail up to 2xl, 244px on 2xl matching modern IG) */}
       <aside
         className={`hidden md:flex fixed inset-y-0 left-0 z-30 flex-col justify-between border-r px-3 pb-5 pt-7 transition-all duration-200 ${
-          collapsed ? "w-[72px]" : "w-[72px] xl:w-[244px]"
+          collapsed ? "w-[72px]" : "w-[72px] 2xl:w-[244px]"
         }`}
         style={{
           backgroundColor: "var(--ig-bg-primary)",
@@ -74,16 +85,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Link
             href="/"
             onClick={() => setActiveDrawer("none")}
-            className="mb-6 flex h-12 items-center px-3"
+            className="mb-6 flex h-12 items-center justify-center 2xl:justify-start px-3"
           >
             {collapsed ? (
               <BrandGlyph className="h-6 w-6" />
             ) : (
               <>
-                <span className="hidden xl:inline-flex">
+                <span className="hidden 2xl:inline-flex">
                   <BrandWordmark />
                 </span>
-                <span className="inline-flex xl:hidden">
+                <span className="inline-flex 2xl:hidden">
                   <BrandGlyph className="h-6 w-6" />
                 </span>
               </>
@@ -93,13 +104,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <nav className="space-y-1.5">
             <Link
               href="/"
+              title="Home"
               onClick={() => setActiveDrawer("none")}
-              className="flex items-center gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+              className="flex items-center justify-center 2xl:justify-start gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
             >
               <HomeIcon filled={pathname === "/" && activeDrawer === "none"} />
               {!collapsed && (
                 <span
-                  className={`hidden xl:inline ${
+                  className={`hidden 2xl:inline ${
                     pathname === "/" && activeDrawer === "none" ? "font-bold" : "font-normal"
                   }`}
                 >
@@ -108,41 +120,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </Link>
 
-            <button
-              type="button"
-              onClick={() => toggleDrawer("search")}
-              className="flex w-full items-center gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
-            >
-              <SearchIcon filled={activeDrawer === "search"} />
-              {!collapsed && <span className="hidden xl:inline font-normal">Search</span>}
-            </button>
-
-            <Link
-              href="/explore"
-              onClick={() => setActiveDrawer("none")}
-              className="flex items-center gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
-            >
-              <ExploreIcon filled={pathname === "/explore"} />
-              {!collapsed && (
-                <span
-                  className={`hidden xl:inline ${
-                    pathname === "/explore" ? "font-bold" : "font-normal"
-                  }`}
-                >
-                  Explore
-                </span>
-              )}
-            </Link>
-
             <Link
               href="/reels"
+              title="Reels"
               onClick={() => setActiveDrawer("none")}
-              className="flex items-center gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+              className="flex items-center justify-center 2xl:justify-start gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
             >
               <ReelsIcon filled={pathname === "/reels"} />
               {!collapsed && (
                 <span
-                  className={`hidden xl:inline ${
+                  className={`hidden 2xl:inline ${
                     pathname === "/reels" ? "font-bold" : "font-normal"
                   }`}
                 >
@@ -153,13 +140,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <Link
               href="/direct/inbox"
+              title="Messages"
               onClick={() => setActiveDrawer("none")}
-              className="flex items-center gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+              className="flex items-center justify-center 2xl:justify-start gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
             >
               <MessengerIcon filled={pathname.startsWith("/direct")} />
               {!collapsed && (
                 <span
-                  className={`hidden xl:inline ${
+                  className={`hidden 2xl:inline ${
                     pathname.startsWith("/direct") ? "font-bold" : "font-normal"
                   }`}
                 >
@@ -170,37 +158,84 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <button
               type="button"
-              onClick={() => toggleDrawer("notifications")}
-              className="flex w-full items-center gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+              title="Search"
+              onClick={() => toggleDrawer("search")}
+              className="flex w-full items-center justify-center 2xl:justify-start gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
             >
-              <HeartIcon filled={activeDrawer === "notifications"} />
+              <SearchIcon filled={activeDrawer === "search"} />
+              {!collapsed && <span className="hidden 2xl:inline font-normal">Search</span>}
+            </button>
+
+            <Link
+              href="/explore"
+              title="Explore"
+              onClick={() => setActiveDrawer("none")}
+              className="flex items-center justify-center 2xl:justify-start gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+            >
+              <ExploreIcon filled={pathname === "/explore"} />
               {!collapsed && (
-                <span className="hidden xl:inline font-normal">Notifications</span>
+                <span
+                  className={`hidden 2xl:inline ${
+                    pathname === "/explore" ? "font-bold" : "font-normal"
+                  }`}
+                >
+                  Explore
+                </span>
+              )}
+            </Link>
+
+            <button
+              type="button"
+              title="Notifications"
+              onClick={() => toggleDrawer("notifications")}
+              className="relative flex w-full items-center justify-center 2xl:justify-start gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+            >
+              <span className="relative inline-flex">
+                <HeartIcon filled={activeDrawer === "notifications"} />
+                {unreadNotifications > 0 && activeDrawer !== "notifications" && (
+                  <span
+                    className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 bg-[#FF3040]"
+                    style={{ borderColor: "var(--ig-bg-primary)" }}
+                  />
+                )}
+              </span>
+              {!collapsed && (
+                <span className="hidden 2xl:inline font-normal">Notifications</span>
               )}
             </button>
 
             <button
               type="button"
-              onClick={() => setCreateModalOpen(true)}
-              className="flex w-full items-center gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+              title="Create"
+              onClick={() => openCreateModal("POST")}
+              className="flex w-full items-center justify-center 2xl:justify-start gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
             >
               <CreateIcon />
-              {!collapsed && <span className="hidden xl:inline">Create</span>}
+              {!collapsed && <span className="hidden 2xl:inline">Create</span>}
             </button>
 
             <Link
               href={user ? `/${user.username}` : "/accounts/login"}
+              title="Profile"
               onClick={() => setActiveDrawer("none")}
-              className="flex items-center gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+              className="flex items-center justify-center 2xl:justify-start gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
             >
-              <StoryRingAvatar
-                src={user?.avatarUrl ?? null}
-                username={user?.username ?? "guest"}
-                size={24}
-              />
+              <span
+                className={`inline-flex rounded-full ${
+                  user && pathname === `/${user.username}`
+                    ? "ring-2 ring-[var(--ig-text-primary)]"
+                    : ""
+                }`}
+              >
+                <StoryRingAvatar
+                  src={user?.avatarUrl ?? null}
+                  username={user?.username ?? "guest"}
+                  size={24}
+                />
+              </span>
               {!collapsed && (
                 <span
-                  className={`hidden xl:inline ${
+                  className={`hidden 2xl:inline ${
                     user && pathname === `/${user.username}` ? "font-bold" : "font-normal"
                   }`}
                 >
@@ -234,7 +269,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onClick={() => setMoreOpen(false)}
                 className="flex items-center gap-3 rounded-lg px-3.5 py-3 text-sm hover:bg-[var(--ig-hover-surface)]"
               >
-                <ShieldCheck className="h-4 w-4" /> Security & 2FA
+                <ShieldCheck className="h-4 w-4" /> Security &amp; 2FA
               </Link>
               {user && (
                 <Link
@@ -283,11 +318,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <button
             type="button"
+            title="More"
             onClick={() => setMoreOpen((o) => !o)}
-            className="flex w-full items-center gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+            className="flex w-full items-center justify-center 2xl:justify-start gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
           >
             <Menu className="h-6 w-6" />
-            {!collapsed && <span className="hidden xl:inline">More</span>}
+            {!collapsed && <span className="hidden 2xl:inline">More</span>}
           </button>
         </div>
       </aside>
@@ -303,11 +339,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Link href="/">
           <BrandWordmark />
         </Link>
-        <div className="flex items-center gap-5">
-          <button type="button" onClick={() => toggleDrawer("notifications")}>
-            <HeartIcon filled={activeDrawer === "notifications"} />
+        <div className="flex items-center gap-4">
+          <button
+            type="button"
+            aria-label="Search"
+            onClick={() => toggleDrawer("search")}
+          >
+            <SearchIcon filled={activeDrawer === "search"} />
           </button>
-          <Link href="/direct/inbox">
+          <button
+            type="button"
+            aria-label="Notifications"
+            className="relative"
+            onClick={() => toggleDrawer("notifications")}
+          >
+            <HeartIcon filled={activeDrawer === "notifications"} />
+            {unreadNotifications > 0 && activeDrawer !== "notifications" && (
+              <span
+                className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 bg-[#FF3040]"
+                style={{ borderColor: "var(--ig-bg-primary)" }}
+              />
+            )}
+          </button>
+          <Link href="/direct/inbox" aria-label="Messages">
             <MessengerIcon filled={pathname.startsWith("/direct")} />
           </Link>
         </div>
@@ -327,7 +381,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Link href="/explore" onClick={() => setActiveDrawer("none")}>
           <ExploreIcon filled={pathname === "/explore"} />
         </Link>
-        <button type="button" onClick={() => setCreateModalOpen(true)}>
+        <button type="button" onClick={() => openCreateModal("POST")}>
           <CreateIcon />
         </button>
         <Link href="/reels" onClick={() => setActiveDrawer("none")}>
@@ -342,6 +396,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </Link>
       </nav>
 
+      {/* Floating Desktop Messages Pill (bottom-right, matching Instagram Web) */}
+      {showFloatingMessages && (
+        <Link
+          href="/direct/inbox"
+          className="hidden md:flex fixed bottom-5 right-6 z-20 items-center gap-3 rounded-full border px-4 py-2.5 text-sm font-semibold transition-transform hover:scale-[1.02]"
+          style={{
+            backgroundColor: "var(--ig-bg-elevated)",
+            borderColor: "var(--ig-border)",
+            boxShadow: "var(--ig-shadow)",
+          }}
+        >
+          <MessengerIcon className="h-5 w-5" />
+          <span>Messages</span>
+          <StoryRingAvatar
+            src={user?.avatarUrl ?? null}
+            username={user?.username ?? "user"}
+            size={24}
+          />
+        </Link>
+      )}
+
       {/* Drawers & Global Modals */}
       <SearchDrawer />
       <NotificationsDrawer />
@@ -352,7 +427,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Content */}
       <div
         className={`min-h-screen pb-16 pt-[60px] md:pb-0 md:pt-0 ${
-          collapsed ? "md:pl-[72px]" : "md:pl-[72px] xl:pl-[244px]"
+          collapsed ? "md:pl-[72px]" : "md:pl-[72px] 2xl:pl-[244px]"
         }`}
       >
         {children}
