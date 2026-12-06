@@ -22,6 +22,9 @@ jobs:
       - name: Generate Prisma client
         run: npm run db:generate
 
+      - name: Build shared workspace packages
+        run: npm run build --workspace=@gramoss/shared && npm run build --workspace=@gramoss/db
+
       - name: Typecheck
         run: npm run typecheck
 
