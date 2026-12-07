@@ -31,6 +31,23 @@ import { CreatePostModal } from "../modals/CreatePostModal";
 import { PostDetailModal } from "../modals/PostDetailModal";
 import { StoryViewerModal } from "../feed/StoryViewerModal";
 
+function NavTooltip({ label, show }: { label: string; show: boolean }) {
+  if (!show) return null;
+  return (
+    <span
+      className="pointer-events-none absolute left-[62px] z-50 hidden whitespace-nowrap rounded-lg border px-3 py-1.5 text-sm font-medium opacity-0 shadow-md transition-opacity duration-150 group-hover:opacity-100 md:inline-block 2xl:hidden"
+      style={{
+        backgroundColor: "var(--ig-bg-elevated)",
+        borderColor: "var(--ig-border-light)",
+        color: "var(--ig-text-primary)",
+        boxShadow: "var(--ig-shadow)",
+      }}
+    >
+      {label}
+    </span>
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const {
@@ -71,7 +88,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen">
-      {/* Desktop / Tablet Left Navigation Rail (72px rail up to 2xl, 244px on 2xl matching modern IG) */}
+      {/* Desktop / Tablet Left Navigation Rail (72px narrow rail matching live IG 1470px viewport, 244px on 2xl) */}
       <aside
         className={`hidden md:flex fixed inset-y-0 left-0 z-30 flex-col justify-between border-r px-3 pb-5 pt-7 transition-all duration-200 ${
           collapsed ? "w-[72px]" : "w-[72px] 2xl:w-[244px]"
@@ -85,7 +102,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Link
             href="/"
             onClick={() => setActiveDrawer("none")}
-            className="mb-6 flex h-12 items-center justify-center 2xl:justify-start px-3"
+            className="mb-5 flex h-12 items-center justify-center 2xl:justify-start px-3"
           >
             {collapsed ? (
               <BrandGlyph className="h-6 w-6" />
@@ -101,14 +118,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
           </Link>
 
-          <nav className="space-y-1.5">
+          <nav className="space-y-1">
             <Link
               href="/"
-              title="Home"
               onClick={() => setActiveDrawer("none")}
-              className="flex items-center justify-center 2xl:justify-start gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+              className="group relative flex h-12 items-center justify-center 2xl:justify-start gap-4 rounded-[8px] px-3 text-[16px] leading-5 transition-colors hover:bg-[var(--ig-hover-surface)]"
             >
-              <HomeIcon filled={pathname === "/" && activeDrawer === "none"} />
+              <HomeIcon filled={pathname === "/" && activeDrawer === "none"} className="h-6 w-6 shrink-0" />
+              <NavTooltip label="Home" show />
               {!collapsed && (
                 <span
                   className={`hidden 2xl:inline ${
@@ -122,11 +139,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <Link
               href="/reels"
-              title="Reels"
               onClick={() => setActiveDrawer("none")}
-              className="flex items-center justify-center 2xl:justify-start gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+              className="group relative flex h-12 items-center justify-center 2xl:justify-start gap-4 rounded-[8px] px-3 text-[16px] leading-5 transition-colors hover:bg-[var(--ig-hover-surface)]"
             >
-              <ReelsIcon filled={pathname === "/reels"} />
+              <ReelsIcon filled={pathname === "/reels"} className="h-6 w-6 shrink-0" />
+              <NavTooltip label="Reels" show />
               {!collapsed && (
                 <span
                   className={`hidden 2xl:inline ${
@@ -140,11 +157,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <Link
               href="/direct/inbox"
-              title="Messages"
               onClick={() => setActiveDrawer("none")}
-              className="flex items-center justify-center 2xl:justify-start gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+              className="group relative flex h-12 items-center justify-center 2xl:justify-start gap-4 rounded-[8px] px-3 text-[16px] leading-5 transition-colors hover:bg-[var(--ig-hover-surface)]"
             >
-              <MessengerIcon filled={pathname.startsWith("/direct")} />
+              <MessengerIcon filled={pathname.startsWith("/direct")} className="h-6 w-6 shrink-0" />
+              <NavTooltip label="Messages" show />
               {!collapsed && (
                 <span
                   className={`hidden 2xl:inline ${
@@ -158,21 +175,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <button
               type="button"
-              title="Search"
               onClick={() => toggleDrawer("search")}
-              className="flex w-full items-center justify-center 2xl:justify-start gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+              className="group relative flex h-12 w-full items-center justify-center 2xl:justify-start gap-4 rounded-[8px] px-3 text-[16px] leading-5 transition-colors hover:bg-[var(--ig-hover-surface)]"
             >
-              <SearchIcon filled={activeDrawer === "search"} />
+              <SearchIcon filled={activeDrawer === "search"} className="h-6 w-6 shrink-0" />
+              <NavTooltip label="Search" show />
               {!collapsed && <span className="hidden 2xl:inline font-normal">Search</span>}
             </button>
 
             <Link
               href="/explore"
-              title="Explore"
               onClick={() => setActiveDrawer("none")}
-              className="flex items-center justify-center 2xl:justify-start gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+              className="group relative flex h-12 items-center justify-center 2xl:justify-start gap-4 rounded-[8px] px-3 text-[16px] leading-5 transition-colors hover:bg-[var(--ig-hover-surface)]"
             >
-              <ExploreIcon filled={pathname === "/explore"} />
+              <ExploreIcon filled={pathname === "/explore"} className="h-6 w-6 shrink-0" />
+              <NavTooltip label="Explore" show />
               {!collapsed && (
                 <span
                   className={`hidden 2xl:inline ${
@@ -186,12 +203,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <button
               type="button"
-              title="Notifications"
               onClick={() => toggleDrawer("notifications")}
-              className="relative flex w-full items-center justify-center 2xl:justify-start gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+              className="group relative flex h-12 w-full items-center justify-center 2xl:justify-start gap-4 rounded-[8px] px-3 text-[16px] leading-5 transition-colors hover:bg-[var(--ig-hover-surface)]"
             >
-              <span className="relative inline-flex">
-                <HeartIcon filled={activeDrawer === "notifications"} />
+              <span className="relative inline-flex shrink-0">
+                <HeartIcon filled={activeDrawer === "notifications"} className="h-6 w-6" />
                 {unreadNotifications > 0 && activeDrawer !== "notifications" && (
                   <span
                     className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 bg-[#FF3040]"
@@ -199,6 +215,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   />
                 )}
               </span>
+              <NavTooltip label="Notifications" show />
               {!collapsed && (
                 <span className="hidden 2xl:inline font-normal">Notifications</span>
               )}
@@ -206,22 +223,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <button
               type="button"
-              title="Create"
               onClick={() => openCreateModal("POST")}
-              className="flex w-full items-center justify-center 2xl:justify-start gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+              className="group relative flex h-12 w-full items-center justify-center 2xl:justify-start gap-4 rounded-[8px] px-3 text-[16px] leading-5 transition-colors hover:bg-[var(--ig-hover-surface)]"
             >
-              <CreateIcon />
+              <CreateIcon className="h-6 w-6 shrink-0" />
+              <NavTooltip label="Create" show />
               {!collapsed && <span className="hidden 2xl:inline">Create</span>}
             </button>
 
             <Link
               href={user ? `/${user.username}` : "/accounts/login"}
-              title="Profile"
               onClick={() => setActiveDrawer("none")}
-              className="flex items-center justify-center 2xl:justify-start gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+              className="group relative flex h-12 items-center justify-center 2xl:justify-start gap-4 rounded-[8px] px-3 text-[16px] leading-5 transition-colors hover:bg-[var(--ig-hover-surface)]"
             >
               <span
-                className={`inline-flex rounded-full ${
+                className={`inline-flex shrink-0 rounded-full ${
                   user && pathname === `/${user.username}`
                     ? "ring-2 ring-[var(--ig-text-primary)]"
                     : ""
@@ -233,6 +249,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   size={24}
                 />
               </span>
+              <NavTooltip label="Profile" show />
               {!collapsed && (
                 <span
                   className={`hidden 2xl:inline ${
@@ -308,7 +325,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Link
                   href="/accounts/login"
                   onClick={() => setMoreOpen(false)}
-                  className="flex items-center gap-3 rounded-lg px-3.5 py-3 text-sm text-[#0095F6] hover:bg-[var(--ig-hover-surface)]"
+                  className="flex items-center gap-3 rounded-lg px-3.5 py-3 text-sm font-semibold hover:bg-[var(--ig-hover-surface)]"
+                  style={{ color: "var(--ig-accent-blue)" }}
                 >
                   Log in
                 </Link>
@@ -318,11 +336,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <button
             type="button"
-            title="More"
             onClick={() => setMoreOpen((o) => !o)}
-            className="flex w-full items-center justify-center 2xl:justify-start gap-4 rounded-lg px-3 py-3 text-[16px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+            className="group relative flex h-12 w-full items-center justify-center 2xl:justify-start gap-4 rounded-[8px] px-3 text-[16px] leading-5 transition-colors hover:bg-[var(--ig-hover-surface)]"
           >
-            <Menu className="h-6 w-6" />
+            <Menu className="h-6 w-6 shrink-0" />
+            <NavTooltip label="More" show />
             {!collapsed && <span className="hidden 2xl:inline">More</span>}
           </button>
         </div>
@@ -396,24 +414,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </Link>
       </nav>
 
-      {/* Floating Desktop Messages Pill (bottom-right, matching Instagram Web) */}
+      {/* Floating Desktop Messages Pill (251x56px, 44px radius, exact Instagram Prism spec) */}
       {showFloatingMessages && (
         <Link
           href="/direct/inbox"
-          className="hidden md:flex fixed bottom-5 right-6 z-20 items-center gap-3 rounded-full border px-4 py-2.5 text-sm font-semibold transition-transform hover:scale-[1.02]"
+          className="hidden md:flex fixed bottom-5 right-6 z-20 h-[56px] w-[251px] items-center justify-between rounded-[44px] border px-4 text-[16px] font-semibold transition-transform hover:scale-[1.01]"
           style={{
             backgroundColor: "var(--ig-bg-elevated)",
-            borderColor: "var(--ig-border)",
-            boxShadow: "var(--ig-shadow)",
+            borderColor: "rgba(12, 16, 20, 0.05)",
+            boxShadow: "var(--ig-pill-shadow)",
           }}
         >
-          <MessengerIcon className="h-5 w-5" />
-          <span>Messages</span>
-          <StoryRingAvatar
-            src={user?.avatarUrl ?? null}
-            username={user?.username ?? "user"}
-            size={24}
-          />
+          <span className="flex items-center gap-3">
+            <MessengerIcon className="h-6 w-6" />
+            <span>Messages</span>
+          </span>
+          <span
+            className="inline-flex rounded-full border-2"
+            style={{ borderColor: "var(--ig-bg-elevated)" }}
+          >
+            <StoryRingAvatar
+              src={user?.avatarUrl ?? null}
+              username={user?.username ?? "user"}
+              size={28}
+            />
+          </span>
         </Link>
       )}
 

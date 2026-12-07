@@ -147,7 +147,8 @@ export default function HomePage() {
             </Link>
             <Link
               href="/accounts/login"
-              className="text-xs font-semibold text-[#0095F6] hover:opacity-60"
+              className="text-xs font-medium hover:opacity-60"
+              style={{ color: "var(--ig-text-link)" }}
             >
               Switch
             </Link>
@@ -161,7 +162,7 @@ export default function HomePage() {
             <div className="flex gap-2">
               <Link
                 href="/accounts/login"
-                className="flex-1 rounded-lg bg-[#0095F6] py-2 text-center text-xs font-semibold text-white hover:bg-[#1877F2]"
+                className="ig-btn-primary flex-1 rounded-lg py-2 text-center text-xs font-semibold"
               >
                 Log in
               </Link>
@@ -178,11 +179,11 @@ export default function HomePage() {
         {suggested.length > 0 && (
           <div>
             <div className="mb-3 flex items-center justify-between">
-              <span className="text-sm font-semibold text-[var(--ig-text-secondary)]">
+              <span className="text-sm font-semibold text-[var(--ig-text-primary)]">
                 Suggested for you
               </span>
-              <Link href="/explore" className="text-xs font-semibold hover:opacity-60">
-                See All
+              <Link href="/explore" className="text-sm font-semibold hover:opacity-60">
+                See all
               </Link>
             </div>
 
@@ -198,7 +199,7 @@ export default function HomePage() {
                     <div className="min-w-0 leading-tight">
                       <div className="flex items-center gap-1 text-sm font-semibold truncate">
                         <span className="truncate">{s.username}</span>
-                        {s.isVerified && <VerifiedBadge className="h-3.5 w-3.5 shrink-0" />}
+                        {s.isVerified && <VerifiedBadge className="h-3 w-3 shrink-0" />}
                       </div>
                       <div className="truncate text-xs text-[var(--ig-text-secondary)]">
                         {s.displayName}
@@ -208,7 +209,8 @@ export default function HomePage() {
                   <button
                     type="button"
                     onClick={() => handleFollowToggle(s)}
-                    className="ml-2 shrink-0 text-xs font-semibold text-[#0095F6] hover:opacity-75"
+                    className="ml-2 shrink-0 text-xs font-semibold hover:opacity-75"
+                    style={{ color: "var(--ig-accent-blue-hover)" }}
                   >
                     {s.followStatus === "ACCEPTED"
                       ? "Following"

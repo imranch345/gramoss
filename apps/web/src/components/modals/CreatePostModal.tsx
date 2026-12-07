@@ -293,17 +293,19 @@ export function CreatePostModal() {
       </button>
 
       <div
-        className="flex w-full max-w-[820px] flex-col overflow-hidden rounded-xl border"
+        className={`flex w-full flex-col overflow-hidden rounded-[24px] shadow-2xl ${
+          step === "SELECT" ? "max-w-[616px]" : "max-w-[860px]"
+        }`}
         style={{
           backgroundColor: "var(--ig-bg-elevated)",
-          borderColor: "var(--ig-border)",
+          maxHeight: "calc(100vh - 40px)",
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Modal Header */}
+        {/* Top Modal Header (43px tall, 16px/20px/600 title) */}
         <div
-          className="flex h-11 items-center justify-between border-b px-4"
-          style={{ borderColor: "var(--ig-border)" }}
+          className="flex h-[43px] shrink-0 items-center justify-between border-b px-4"
+          style={{ borderColor: "var(--ig-border-light)" }}
         >
           {step === "SELECT" ? (
             <div className="w-12" />
@@ -317,14 +319,15 @@ export function CreatePostModal() {
               <ArrowLeft className="h-5 w-5" />
             </button>
           )}
-          <h2 className="text-base font-semibold">
+          <h2 className="text-[16px] font-semibold leading-[20px]">
             {step === "FILTER" ? "Edit & Filters" : targetTitle}
           </h2>
           {step === "FILTER" ? (
             <button
               type="button"
               onClick={() => setStep("DETAILS")}
-              className="text-sm font-semibold text-[#0095F6] hover:text-[#1877F2]"
+              className="text-[14px] font-semibold leading-[18px] hover:opacity-75"
+              style={{ color: "var(--ig-accent-blue)" }}
             >
               Next
             </button>
@@ -333,7 +336,8 @@ export function CreatePostModal() {
               type="button"
               disabled={sharing}
               onClick={handleShare}
-              className="text-sm font-semibold text-[#0095F6] hover:text-[#1877F2] disabled:opacity-50"
+              className="text-[14px] font-semibold leading-[18px] hover:opacity-75 disabled:opacity-50"
+              style={{ color: "var(--ig-accent-blue)" }}
             >
               {sharing ? "Sharing..." : "Share"}
             </button>
@@ -342,7 +346,7 @@ export function CreatePostModal() {
           )}
         </div>
 
-        {/* Step 1: Select Media */}
+        {/* Step 1: Select Media (616x659px target proportions) */}
         {step === "SELECT" && (
           <div
             onDragOver={(e) => {
@@ -351,13 +355,13 @@ export function CreatePostModal() {
             }}
             onDragLeave={() => setDragActive(false)}
             onDrop={handleDrop}
-            className={`flex min-h-[440px] flex-col items-center justify-center p-8 text-center transition-colors ${
-              dragActive ? "bg-[#0095F6]/10" : ""
+            className={`flex min-h-[616px] flex-col items-center justify-center p-8 text-center transition-colors ${
+              dragActive ? "bg-[#4a5df9]/10" : ""
             }`}
           >
-            {/* Publish Target Selector upfront */}
+            {/* Publish Target Selector */}
             <div
-              className="mb-6 inline-flex rounded-full p-1 text-xs font-semibold"
+              className="mb-8 inline-flex rounded-full p-1 text-xs font-semibold"
               style={{ backgroundColor: "var(--ig-bg-surface)" }}
             >
               {(["POST", "REEL", "STORY"] as const).map((t) => (
@@ -370,7 +374,7 @@ export function CreatePostModal() {
                   }}
                   className={`rounded-full px-4 py-1.5 transition-colors ${
                     target === t
-                      ? "bg-[#0095F6] text-white"
+                      ? "ig-btn-primary"
                       : "text-[var(--ig-text-secondary)] hover:text-[var(--ig-text-primary)]"
                   }`}
                 >
@@ -380,14 +384,14 @@ export function CreatePostModal() {
             </div>
 
             <div className="mb-4 flex items-center gap-3 text-[var(--ig-text-primary)]">
-              <ImagePlus className="h-14 w-14 stroke-[1.3]" />
-              <Film className="h-12 w-12 stroke-[1.3]" />
+              <ImagePlus className="h-[72px] w-[72px] stroke-[1.2]" />
+              <Film className="h-[60px] w-[60px] stroke-[1.2]" />
             </div>
-            <p className="mb-5 text-xl font-normal">
+            <h3 className="mb-5 text-[20px] font-bold leading-[25px]">
               Drag photos and videos here
-            </p>
+            </h3>
 
-            <label className="cursor-pointer rounded-lg bg-[#0095F6] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1877F2]">
+            <label className="ig-btn-primary inline-flex h-[32px] cursor-pointer items-center rounded-[8px] px-4 text-[14px] font-semibold leading-[18px]">
               {uploading ? "Uploading..." : "Select from computer"}
               <input
                 type="file"
@@ -398,7 +402,7 @@ export function CreatePostModal() {
               />
             </label>
 
-            <div className="mt-6 w-full max-w-sm">
+            <div className="mt-7 w-full max-w-sm">
               <p className="mb-2 text-xs" style={{ color: "var(--ig-text-secondary)" }}>
                 Or paste a verified image or video URL
               </p>
@@ -408,14 +412,14 @@ export function CreatePostModal() {
                   value={urlInput}
                   onChange={(e) => setUrlInput(e.target.value)}
                   placeholder="https://images.unsplash.com/..."
-                  className="flex-1 rounded-md border bg-transparent px-3 py-1.5 text-sm focus:outline-none"
-                  style={{ borderColor: "var(--ig-border)" }}
+                  className="flex-1 rounded-[8px] border bg-transparent px-3 py-1.5 text-sm focus:outline-none"
+                  style={{ borderColor: "var(--ig-border-light)" }}
                 />
                 <button
                   type="button"
                   disabled={!urlInput.trim()}
                   onClick={addUrlItem}
-                  className="rounded-md bg-[#0095F6] px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-40"
+                  className="ig-btn-primary h-[32px] rounded-[8px] px-3.5 text-[14px] font-semibold leading-[18px] disabled:opacity-40"
                 >
                   Continue
                 </button>
@@ -429,7 +433,7 @@ export function CreatePostModal() {
         {/* Step 2: Filter & Aspect */}
         {step === "FILTER" && currentItem && (
           <div className="flex flex-col md:flex-row">
-            <div className="relative flex h-[400px] flex-1 flex-col items-center justify-center bg-black p-2">
+            <div className="relative flex h-[440px] flex-1 flex-col items-center justify-center bg-black p-2">
               <MediaPreview
                 item={currentItem}
                 alt="Preview"
@@ -447,7 +451,7 @@ export function CreatePostModal() {
                         type="button"
                         onClick={() => setActiveIdx(idx)}
                         className={`h-11 w-11 overflow-hidden rounded border-2 ${
-                          idx === activeIdx ? "border-[#0095F6]" : "border-transparent"
+                          idx === activeIdx ? "border-[#4a5df9]" : "border-transparent"
                         }`}
                       >
                         <MediaPreview
@@ -483,8 +487,8 @@ export function CreatePostModal() {
             </div>
 
             <div
-              className="w-full border-t p-4 md:w-[300px] md:border-l md:border-t-0"
-              style={{ borderColor: "var(--ig-border)" }}
+              className="w-full border-t p-4 md:w-[320px] md:border-l md:border-t-0"
+              style={{ borderColor: "var(--ig-border-light)" }}
             >
               <div className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--ig-text-secondary)]">
                 <Sparkles className="h-3.5 w-3.5" /> Filters
@@ -497,7 +501,7 @@ export function CreatePostModal() {
                     onClick={() => updateCurrentItem({ filterName: f.id })}
                     className={`flex flex-col items-center gap-1 rounded-md border p-1 ${
                       currentItem.filterName === f.id
-                        ? "border-[#0095F6]"
+                        ? "border-[#4a5df9]"
                         : "border-transparent"
                     }`}
                   >
@@ -523,12 +527,12 @@ export function CreatePostModal() {
                       type="button"
                       onClick={() => setTarget(t)}
                       className={`rounded-md border py-1.5 ${
-                        target === t
-                          ? "border-[#0095F6] bg-[#0095F6]/15 text-[#0095F6]"
-                          : ""
+                        target === t ? "bg-[#4a5df9]/15" : ""
                       }`}
                       style={{
-                        borderColor: target === t ? "#0095F6" : "var(--ig-border)",
+                        borderColor:
+                          target === t ? "var(--ig-accent-blue)" : "var(--ig-border-light)",
+                        color: target === t ? "var(--ig-accent-blue)" : undefined,
                       }}
                     >
                       {t}
@@ -548,12 +552,13 @@ export function CreatePostModal() {
                         key={ratio}
                         type="button"
                         onClick={() => setAspectRatio(ratio)}
-                        className={`rounded-md border py-1.5 ${
-                          aspectRatio === ratio ? "border-[#0095F6] text-[#0095F6]" : ""
-                        }`}
+                        className="rounded-md border py-1.5"
                         style={{
                           borderColor:
-                            aspectRatio === ratio ? "#0095F6" : "var(--ig-border)",
+                            aspectRatio === ratio
+                              ? "var(--ig-accent-blue)"
+                              : "var(--ig-border-light)",
+                          color: aspectRatio === ratio ? "var(--ig-accent-blue)" : undefined,
                         }}
                       >
                         {ratio}
@@ -569,7 +574,7 @@ export function CreatePostModal() {
         {/* Step 3: Details & Accessibility */}
         {step === "DETAILS" && currentItem && (
           <div className="flex flex-col md:flex-row">
-            <div className="flex h-[380px] flex-1 items-center justify-center bg-black p-2">
+            <div className="flex h-[440px] flex-1 items-center justify-center bg-black p-2">
               <MediaPreview
                 item={currentItem}
                 alt="Preview"
@@ -579,8 +584,8 @@ export function CreatePostModal() {
               />
             </div>
             <div
-              className="w-full space-y-3 border-t p-4 md:w-[330px] md:border-l md:border-t-0"
-              style={{ borderColor: "var(--ig-border)" }}
+              className="w-full space-y-3 border-t p-4 md:w-[340px] md:border-l md:border-t-0"
+              style={{ borderColor: "var(--ig-border-light)" }}
             >
               {user && (
                 <div className="flex items-center gap-2.5 pb-1">
@@ -589,7 +594,9 @@ export function CreatePostModal() {
                     username={user.username}
                     size={28}
                   />
-                  <span className="text-sm font-semibold">{user.username}</span>
+                  <span className="text-[14px] font-semibold leading-[18px]">
+                    {user.username}
+                  </span>
                 </div>
               )}
 
@@ -600,9 +607,9 @@ export function CreatePostModal() {
                   value={caption}
                   onChange={(e) => setCaption(e.target.value)}
                   placeholder="Write a caption... (#hashtags, @mentions)"
-                  className="w-full resize-none bg-transparent text-sm focus:outline-none"
+                  className="w-full resize-none bg-transparent text-[14px] leading-[18px] focus:outline-none"
                 />
-                <div className="text-right text-[11px] text-[var(--ig-text-secondary)]">
+                <div className="text-right text-[12px] leading-[16px] text-[var(--ig-text-secondary)]">
                   {caption.length}/2,200
                 </div>
               </div>
@@ -614,8 +621,8 @@ export function CreatePostModal() {
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
                     placeholder="Add location"
-                    className="w-full border-t bg-transparent pt-2.5 text-sm focus:outline-none"
-                    style={{ borderColor: "var(--ig-border)" }}
+                    className="w-full border-t bg-transparent pt-2.5 text-[14px] leading-[18px] focus:outline-none"
+                    style={{ borderColor: "var(--ig-border-light)" }}
                   />
                   {target === "REEL" && (
                     <input
@@ -623,8 +630,8 @@ export function CreatePostModal() {
                       value={audioName}
                       onChange={(e) => setAudioName(e.target.value)}
                       placeholder="Audio name (optional)"
-                      className="w-full border-t bg-transparent pt-2.5 text-sm focus:outline-none"
-                      style={{ borderColor: "var(--ig-border)" }}
+                      className="w-full border-t bg-transparent pt-2.5 text-[14px] leading-[18px] focus:outline-none"
+                      style={{ borderColor: "var(--ig-border-light)" }}
                     />
                   )}
                   <input
@@ -632,13 +639,13 @@ export function CreatePostModal() {
                     value={currentItem.altText}
                     onChange={(e) => updateCurrentItem({ altText: e.target.value })}
                     placeholder="Accessibility alt text"
-                    className="w-full border-t bg-transparent pt-2.5 text-sm focus:outline-none"
-                    style={{ borderColor: "var(--ig-border)" }}
+                    className="w-full border-t bg-transparent pt-2.5 text-[14px] leading-[18px] focus:outline-none"
+                    style={{ borderColor: "var(--ig-border-light)" }}
                   />
 
                   <div
-                    className="space-y-2.5 border-t pt-3 text-xs"
-                    style={{ borderColor: "var(--ig-border)" }}
+                    className="space-y-2.5 border-t pt-3 text-[12px] leading-[16px]"
+                    style={{ borderColor: "var(--ig-border-light)" }}
                   >
                     <label className="flex cursor-pointer items-center justify-between">
                       <span>Hide like and view counts</span>
@@ -646,7 +653,7 @@ export function CreatePostModal() {
                         type="checkbox"
                         checked={hideLikes}
                         onChange={(e) => setHideLikes(e.target.checked)}
-                        className="h-4 w-4 accent-[#0095F6]"
+                        className="h-4 w-4 accent-[#4a5df9]"
                       />
                     </label>
                     <label className="flex cursor-pointer items-center justify-between">
@@ -655,7 +662,7 @@ export function CreatePostModal() {
                         type="checkbox"
                         checked={disableComments}
                         onChange={(e) => setDisableComments(e.target.checked)}
-                        className="h-4 w-4 accent-[#0095F6]"
+                        className="h-4 w-4 accent-[#4a5df9]"
                       />
                     </label>
                   </div>
@@ -664,8 +671,8 @@ export function CreatePostModal() {
 
               {target === "STORY" && (
                 <div
-                  className="border-t pt-3 text-xs"
-                  style={{ borderColor: "var(--ig-border)" }}
+                  className="border-t pt-3 text-[12px] leading-[16px]"
+                  style={{ borderColor: "var(--ig-border-light)" }}
                 >
                   <label className="flex cursor-pointer items-center justify-between">
                     <span>Close Friends only</span>
