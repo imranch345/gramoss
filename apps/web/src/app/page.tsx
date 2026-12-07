@@ -231,7 +231,7 @@ export default function HomePage() {
             <Link href="/accounts/edit" className="hover:underline">Privacy</Link> ·
             <Link href="/accounts/edit?tab=security" className="hover:underline">Security</Link> ·
             <a
-              href="https://github.com/imranch345/gramoss"
+              href="https://github.com/imranchoudharyai/gramoss"
               target="_blank"
               rel="noreferrer"
               className="hover:underline"
