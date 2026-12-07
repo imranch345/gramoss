@@ -14,6 +14,7 @@ import {
   Smartphone,
   Sun,
   User as UserIcon,
+  VolumeX,
 } from "lucide-react";
 import type { AuditLogDTO, SessionDTO, UserSummary } from "@gramoss/shared";
 import { useApp } from "@/components/providers/AppProvider";
@@ -23,6 +24,7 @@ type SettingsTab =
   | "profile"
   | "privacy"
   | "blocked"
+  | "muted"
   | "security"
   | "sessions"
   | "audit";
@@ -91,6 +93,7 @@ function SettingsContent() {
   const [sessions, setSessions] = useState<SessionDTO[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogDTO[]>([]);
   const [blockedUsers, setBlockedUsers] = useState<UserSummary[]>([]);
+  const [mutedUsers, setMutedUsers] = useState<UserSummary[]>([]);
 
   useEffect(() => {
     if (user) {
@@ -104,10 +107,11 @@ function SettingsContent() {
 
   const loadSecurityLists = useCallback(async () => {
     if (!user) return;
-    const [sessRes, auditRes, blockRes] = await Promise.all([
+    const [sessRes, auditRes, blockRes, muteRes] = await Promise.all([
       fetch("/api/auth/sessions", { cache: "no-store" }),
       fetch("/api/auth/audit-logs", { cache: "no-store" }),
       fetch("/api/users/blocked", { cache: "no-store" }),
+      fetch("/api/users/muted", { cache: "no-store" }),
     ]);
     if (sessRes.ok) {
       const s = (await sessRes.json()) as { sessions: SessionDTO[] };
@@ -121,10 +125,14 @@ function SettingsContent() {
       const b = (await blockRes.json()) as { blockedUsers: UserSummary[] };
       setBlockedUsers(b.blockedUsers);
     }
+    if (muteRes.ok) {
+      const m = (await muteRes.json()) as { mutedUsers: UserSummary[] };
+      setMutedUsers(m.mutedUsers);
+    }
   }, [user]);
 
   useEffect(() => {
-    if (tab === "sessions" || tab === "audit" || tab === "blocked") {
+    if (tab === "sessions" || tab === "audit" || tab === "blocked" || tab === "muted") {
       void loadSecurityLists();
     }
   }, [tab, loadSecurityLists]);
@@ -304,6 +312,13 @@ function SettingsContent() {
     void loadSecurityLists();
   };
 
+  const unmuteUser = async (targetUsername: string) => {
+    await fetch(`/api/users/${encodeURIComponent(targetUsername)}/mute`, {
+      method: "POST",
+    });
+    void loadSecurityLists();
+  };
+
   const navSections: Array<{
     heading: string;
     items: Array<{ id: SettingsTab; label: string; icon: React.ReactNode }>;
@@ -319,6 +334,7 @@ function SettingsContent() {
       items: [
         { id: "privacy", label: "Account privacy", icon: <Lock className="h-5 w-5" /> },
         { id: "blocked", label: "Blocked", icon: <Ban className="h-5 w-5" /> },
+        { id: "muted", label: "Muted", icon: <VolumeX className="h-5 w-5" /> },
       ],
     },
     {
@@ -634,6 +650,48 @@ function SettingsContent() {
                         className="ig-btn-secondary h-[32px] rounded-[8px] px-4 text-[14px] font-semibold leading-[18px]"
                       >
                         Unblock
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {tab === "muted" && (
+            <div className="space-y-4">
+              <h2 className="text-[20px] font-bold leading-[25px]">Muted accounts</h2>
+              {mutedUsers.length === 0 ? (
+                <p className="text-[14px] leading-[18px] text-[var(--ig-text-secondary)]">
+                  You haven&apos;t muted anyone.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {mutedUsers.map((m) => (
+                    <div
+                      key={m.id}
+                      className="flex items-center justify-between rounded-[12px] border p-3.5"
+                      style={{ borderColor: "var(--ig-border-light)" }}
+                    >
+                      <Link href={`/${m.username}`} className="flex items-center gap-3">
+                        <StoryRingAvatar
+                          src={m.avatarUrl}
+                          username={m.username}
+                          size={44}
+                        />
+                        <div className="leading-[18px]">
+                          <div className="text-[14px] font-semibold">{m.username}</div>
+                          <div className="text-[12px] text-[var(--ig-text-secondary)]">
+                            {m.displayName}
+                          </div>
+                        </div>
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => void unmuteUser(m.username)}
+                        className="ig-btn-secondary h-[32px] rounded-[8px] px-4 text-[14px] font-semibold leading-[18px]"
+                      >
+                        Unmute
                       </button>
                     </div>
                   ))}

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@gramoss/db";
 import { sanitizePlainText, sendMessageSchema } from "@gramoss/shared";
 import { guardMutation, jsonError, parseBody } from "@/lib/api-helpers";
+import { hydrateMessages } from "@/lib/queries";
 import { getAuthContext } from "@/lib/security/session";
 
 export async function GET(
@@ -20,8 +21,16 @@ export async function GET(
   });
   if (!participant) return jsonError("Conversation not found", 404);
 
+  const afterRaw = req.nextUrl.searchParams.get("after");
+  const afterDate = afterRaw ? new Date(afterRaw) : null;
+  const validAfter =
+    afterDate && !Number.isNaN(afterDate.getTime()) ? afterDate : null;
+
   const messages = await prisma.message.findMany({
-    where: { conversationId },
+    where: {
+      conversationId,
+      ...(validAfter ? { createdAt: { gt: validAfter } } : {}),
+    },
     orderBy: { createdAt: "asc" },
     take: 100,
   });
@@ -31,18 +40,8 @@ export async function GET(
     data: { lastReadAt: new Date() },
   });
 
-  return NextResponse.json({
-    messages: messages.map((m) => ({
-      id: m.id,
-      conversationId: m.conversationId,
-      senderId: m.senderId,
-      text: m.text,
-      mediaUrl: m.mediaUrl,
-      sharedPostId: m.sharedPostId,
-      reaction: m.reaction,
-      createdAt: m.createdAt.toISOString(),
-    })),
-  });
+  const hydrated = await hydrateMessages(messages, auth.user.id);
+  return NextResponse.json({ messages: hydrated });
 }
 
 export async function POST(
@@ -79,21 +78,8 @@ export async function POST(
     }),
   ]);
 
-  return NextResponse.json(
-    {
-      message: {
-        id: message.id,
-        conversationId: message.conversationId,
-        senderId: message.senderId,
-        text: message.text,
-        mediaUrl: message.mediaUrl,
-        sharedPostId: message.sharedPostId,
-        reaction: message.reaction,
-        createdAt: message.createdAt.toISOString(),
-      },
-    },
-    { status: 201 }
-  );
+  const [hydrated] = await hydrateMessages([message], guard.auth.user.id);
+  return NextResponse.json({ message: hydrated }, { status: 201 });
 }
 
 const reactSchema = z.object({

@@ -20,6 +20,7 @@ import {
   VerifiedBadge,
 } from "@/components/icons/InstagramIcons";
 import { useApp } from "@/components/providers/AppProvider";
+import { SharePostModal } from "@/components/modals/SharePostModal";
 
 export default function ReelsPage() {
   const { user, setActivePostModal } = useApp();
@@ -27,6 +28,7 @@ export default function ReelsPage() {
   const [muted, setMuted] = useState(true);
   const [loading, setLoading] = useState(true);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [shareReel, setShareReel] = useState<PostDTO | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const reelRefs = useRef<Array<HTMLDivElement | null>>([]);
 
@@ -92,6 +94,24 @@ export default function ReelsPage() {
       setReels((prev) =>
         prev.map((r) =>
           r.id === reel.id ? { ...r, isLiked: data.isLiked, likesCount: data.likesCount } : r
+        )
+      );
+    }
+  };
+
+  const toggleRepost = async (reel: PostDTO) => {
+    if (!user) {
+      window.location.href = "/accounts/login";
+      return;
+    }
+    const res = await fetch(`/api/posts/${reel.id}/repost`, { method: "POST" });
+    if (res.ok) {
+      const data = (await res.json()) as { isReposted: boolean; repostsCount: number };
+      setReels((prev) =>
+        prev.map((r) =>
+          r.id === reel.id
+            ? { ...r, isReposted: data.isReposted, repostsCount: data.repostsCount }
+            : r
         )
       );
     }
@@ -313,24 +333,22 @@ export default function ReelsPage() {
 
                   <button
                     type="button"
-                    onClick={() =>
-                      void navigator.clipboard?.writeText(
-                        `${window.location.origin}/${reel.author.username}`
-                      )
-                    }
-                    aria-label="Repost"
+                    onClick={() => void toggleRepost(reel)}
+                    aria-label={reel.isReposted ? "Undo repost" : "Repost"}
                     className="flex flex-col items-center gap-1 hover:opacity-70"
+                    style={reel.isReposted ? { color: "var(--ig-accent-blue)" } : undefined}
                   >
                     <Repeat2 className="h-6 w-6 stroke-[1.75]" />
+                    {reel.repostsCount > 0 && (
+                      <span className="text-[12px] font-normal leading-[16px]">
+                        {formatCompactCount(reel.repostsCount)}
+                      </span>
+                    )}
                   </button>
 
                   <button
                     type="button"
-                    onClick={() =>
-                      void navigator.clipboard?.writeText(
-                        `${window.location.origin}/${reel.author.username}`
-                      )
-                    }
+                    onClick={() => setShareReel(reel)}
                     aria-label="Share"
                     className="flex flex-col items-center gap-1 hover:opacity-70"
                   >
@@ -402,6 +420,13 @@ export default function ReelsPage() {
             <ChevronDown className="h-6 w-6" />
           </button>
         </div>
+      )}
+      {shareReel && (
+        <SharePostModal
+          post={shareReel}
+          open={Boolean(shareReel)}
+          onClose={() => setShareReel(null)}
+        />
       )}
     </div>
   );

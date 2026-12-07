@@ -62,6 +62,7 @@ export const createPostSchema = z.object({
   audioName: z.string().trim().max(100).optional(),
   hideLikeAndViewCounts: z.boolean().default(false),
   commentsDisabled: z.boolean().default(false),
+  taggedUsernames: z.array(z.string().trim().min(1).max(30)).max(20).optional(),
   media: z
     .array(
       z.object({
@@ -114,4 +115,14 @@ export const createReportSchema = z.object({
     "OTHER",
   ]),
   details: z.string().trim().max(500).optional(),
+});
+
+export const upsertNoteSchema = z.object({
+  text: z.string().trim().min(1, "Note cannot be empty").max(60, "Maximum 60 characters"),
+});
+
+export const createHighlightSchema = z.object({
+  title: z.string().trim().min(1, "Title is required").max(40, "Maximum 40 characters"),
+  coverUrl: z.string().trim().max(1000).optional(),
+  storyIds: z.array(z.string().cuid()).min(1, "Select at least one story").max(30),
 });

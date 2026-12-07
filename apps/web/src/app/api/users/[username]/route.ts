@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { FollowStatus, prisma } from "@gramoss/db";
 import { sanitizePlainText, updateProfileSchema } from "@gramoss/shared";
 import { guardMutation, jsonError, parseBody } from "@/lib/api-helpers";
-import { hydratePosts } from "@/lib/queries";
+import { POST_INCLUDE, hydratePosts, toUserSummary } from "@/lib/queries";
 import { getAuthContext, recordAuditLog } from "@/lib/security/session";
 
 export async function GET(
@@ -59,103 +59,115 @@ export async function GET(
     !user.isPrivate ||
     followRecord?.status === FollowStatus.ACCEPTED;
 
-  const [posts, savedPosts, activeStories] = canViewContent
-    ? await Promise.all([
-        prisma.post.findMany({
-          where: { authorId: user.id },
-          include: {
-            author: {
-              select: {
-                id: true,
-                username: true,
-                displayName: true,
-                avatarUrl: true,
-                isVerified: true,
-                isPrivate: true,
-              },
+  const [posts, savedPosts, repostRows, tagRows, activeStories, highlightRows, activeNote] =
+    canViewContent
+      ? await Promise.all([
+          prisma.post.findMany({
+            where: { authorId: user.id },
+            include: POST_INCLUDE,
+            orderBy: { createdAt: "desc" },
+            take: 30,
+          }),
+          isOwnProfile
+            ? prisma.savedPost.findMany({
+                where: { userId: user.id },
+                include: { post: { include: POST_INCLUDE } },
+                orderBy: { createdAt: "desc" },
+                take: 30,
+              })
+            : Promise.resolve([]),
+          prisma.repost.findMany({
+            where: { userId: user.id },
+            include: { post: { include: POST_INCLUDE } },
+            orderBy: { createdAt: "desc" },
+            take: 30,
+          }),
+          prisma.postTag.findMany({
+            where: { userId: user.id },
+            include: { post: { include: POST_INCLUDE } },
+            orderBy: { post: { createdAt: "desc" } },
+            take: 30,
+          }),
+          prisma.story.findMany({
+            where: {
+              authorId: user.id,
+              expiresAt: { gt: new Date() },
             },
-            media: { orderBy: { order: "asc" } },
-            comments: {
-              where: { parentId: null },
-              take: 2,
-              include: {
-                author: {
-                  select: {
-                    id: true,
-                    username: true,
-                    displayName: true,
-                    avatarUrl: true,
-                    isVerified: true,
-                    isPrivate: true,
-                  },
-                },
-              },
+            include: {
+              views: viewerId ? { where: { viewerId }, select: { id: true } } : false,
+              _count: { select: { views: true } },
             },
-          },
-          orderBy: { createdAt: "desc" },
-          take: 30,
-        }),
-        isOwnProfile
-          ? prisma.savedPost.findMany({
-              where: { userId: user.id },
-              include: {
-                post: {
-                  include: {
-                    author: {
-                      select: {
-                        id: true,
-                        username: true,
-                        displayName: true,
-                        avatarUrl: true,
-                        isVerified: true,
-                        isPrivate: true,
-                      },
-                    },
-                    media: { orderBy: { order: "asc" } },
-                    comments: {
-                      where: { parentId: null },
-                      take: 2,
-                      include: {
-                        author: {
-                          select: {
-                            id: true,
-                            username: true,
-                            displayName: true,
-                            avatarUrl: true,
-                            isVerified: true,
-                            isPrivate: true,
-                          },
-                        },
-                      },
+            orderBy: { createdAt: "asc" },
+          }),
+          prisma.storyHighlight.findMany({
+            where: { userId: user.id },
+            include: {
+              items: {
+                include: {
+                  story: {
+                    include: {
+                      views: viewerId ? { where: { viewerId }, select: { id: true } } : false,
+                      _count: { select: { views: true } },
                     },
                   },
                 },
+                orderBy: { order: "asc" },
               },
-              orderBy: { createdAt: "desc" },
-              take: 30,
-            })
-          : Promise.resolve([]),
-        prisma.story.findMany({
-          where: {
-            authorId: user.id,
-            expiresAt: { gt: new Date() },
-          },
-          include: {
-            views: viewerId ? { where: { viewerId }, select: { id: true } } : false,
-            _count: { select: { views: true } },
-          },
-          orderBy: { createdAt: "asc" },
-        }),
-      ])
-    : [[], [], []];
+            },
+            orderBy: { createdAt: "desc" },
+          }),
+          prisma.note.findFirst({
+            where: { userId: user.id, expiresAt: { gt: new Date() } },
+          }),
+        ])
+      : [[], [], [], [], [], [], null];
 
-  const [hydratedPosts, hydratedSaved] = await Promise.all([
+  const [hydratedPosts, hydratedSaved, hydratedReposts, hydratedTagged] = await Promise.all([
     hydratePosts(posts, viewerId),
     hydratePosts(
       savedPosts.map((s) => s.post),
       viewerId
     ),
+    hydratePosts(
+      repostRows.map((r) => r.post),
+      viewerId
+    ),
+    hydratePosts(
+      tagRows.map((t) => t.post),
+      viewerId
+    ),
   ]);
+
+  const userSummary = toUserSummary(user, followRecord?.status ?? null);
+
+  const highlights = highlightRows.map((h) => ({
+    id: h.id,
+    title: h.title,
+    coverUrl: h.coverUrl ?? h.items[0]?.story.mediaUrl ?? null,
+    createdAt: h.createdAt.toISOString(),
+    stories: h.items.map((item) => ({
+      id: item.story.id,
+      mediaUrl: item.story.mediaUrl,
+      mediaType: item.story.mediaType,
+      caption: item.story.caption,
+      closeFriends: item.story.closeFriends,
+      createdAt: item.story.createdAt.toISOString(),
+      expiresAt: item.story.expiresAt.toISOString(),
+      isViewed: Boolean(item.story.views && item.story.views.length > 0),
+      viewsCount: item.story._count.views,
+    })),
+  }));
+
+  const noteDto = activeNote
+    ? {
+        id: activeNote.id,
+        userId: activeNote.userId,
+        text: activeNote.text,
+        createdAt: activeNote.createdAt.toISOString(),
+        expiresAt: activeNote.expiresAt.toISOString(),
+        author: userSummary,
+      }
+    : null;
 
   const storyGroup =
     activeStories.length > 0
@@ -202,9 +214,13 @@ export async function GET(
       isBlocked: blockRecord?.blockerId === viewerId,
       isMuted: Boolean(muteRecord),
       mutualFollowers: [],
+      note: noteDto,
     },
     posts: hydratedPosts,
     savedPosts: hydratedSaved,
+    repostedPosts: hydratedReposts,
+    taggedPosts: hydratedTagged,
+    highlights,
     storyGroup,
   });
 }

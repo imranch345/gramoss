@@ -17,14 +17,18 @@ import {
   Plus,
   Repeat2,
   Settings,
+  Trash2,
   UserSquare2,
   X,
 } from "lucide-react";
 import {
   formatCompactCount,
+  sanitizeMediaUrl,
   type PostDTO,
   type ProfileDetail,
   type StoryGroupDTO,
+  type StoryHighlightDTO,
+  type StoryItemDTO,
   type UserSummary,
 } from "@gramoss/shared";
 import { useApp } from "@/components/providers/AppProvider";
@@ -52,6 +56,9 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState<ProfileDetail | null>(null);
   const [posts, setPosts] = useState<PostDTO[]>([]);
   const [savedPosts, setSavedPosts] = useState<PostDTO[]>([]);
+  const [repostedPosts, setRepostedPosts] = useState<PostDTO[]>([]);
+  const [taggedPosts, setTaggedPosts] = useState<PostDTO[]>([]);
+  const [highlights, setHighlights] = useState<StoryHighlightDTO[]>([]);
   const [storyGroup, setStoryGroup] = useState<StoryGroupDTO | null>(null);
   const [tab, setTab] = useState<ProfileTab>(initialTab);
   const [loading, setLoading] = useState(true);
@@ -66,16 +73,13 @@ export default function ProfilePage() {
   const [noteText, setNoteText] = useState("");
   const [noteModalOpen, setNoteModalOpen] = useState(false);
   const [noteDraft, setNoteDraft] = useState("");
+  const [noteSaving, setNoteSaving] = useState(false);
+  const [highlightModalOpen, setHighlightModalOpen] = useState(false);
+  const [highlightTitle, setHighlightTitle] = useState("");
+  const [availableStories, setAvailableStories] = useState<StoryItemDTO[]>([]);
+  const [selectedStoryIds, setSelectedStoryIds] = useState<string[]>([]);
+  const [highlightSaving, setHighlightSaving] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-
-  useEffect(() => {
-    try {
-      const savedNote = window.localStorage.getItem(`gramoss-note:${username.toLowerCase()}`);
-      setNoteText(savedNote || "");
-    } catch {
-      // ignore
-    }
-  }, [username]);
 
   const loadProfile = useCallback(async () => {
     setLoading(true);
@@ -93,11 +97,18 @@ export default function ProfilePage() {
           profile: ProfileDetail;
           posts: PostDTO[];
           savedPosts: PostDTO[];
+          repostedPosts?: PostDTO[];
+          taggedPosts?: PostDTO[];
+          highlights?: StoryHighlightDTO[];
           storyGroup?: StoryGroupDTO | null;
         };
         setProfile(data.profile);
         setPosts(data.posts);
         setSavedPosts(data.savedPosts);
+        setRepostedPosts(data.repostedPosts ?? []);
+        setTaggedPosts(data.taggedPosts ?? []);
+        setHighlights(data.highlights ?? []);
+        setNoteText(data.profile.note?.text ?? "");
         setStoryGroup(data.storyGroup ?? null);
       }
     } finally {
@@ -187,20 +198,79 @@ export default function ProfilePage() {
     void loadProfile();
   };
 
-  const saveNote = (e: React.FormEvent) => {
+  const handleMute = async () => {
+    if (!user || !profile) return;
+    setMoreOpen(false);
+    const res = await fetch(`/api/users/${encodeURIComponent(username)}/mute`, {
+      method: "POST",
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { isMuted: boolean };
+      setProfile((p) => (p ? { ...p, isMuted: data.isMuted } : p));
+    }
+  };
+
+  const saveNote = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = noteDraft.trim().slice(0, 60);
-    setNoteText(trimmed);
+    setNoteSaving(true);
     try {
-      if (trimmed) {
-        window.localStorage.setItem(`gramoss-note:${username.toLowerCase()}`, trimmed);
+      if (!trimmed) {
+        const res = await fetch("/api/notes", { method: "DELETE" });
+        if (res.ok) setNoteText("");
       } else {
-        window.localStorage.removeItem(`gramoss-note:${username.toLowerCase()}`);
+        const res = await fetch("/api/notes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: trimmed }),
+        });
+        if (res.ok) setNoteText(trimmed);
       }
-    } catch {
-      // ignore
+      setNoteModalOpen(false);
+    } finally {
+      setNoteSaving(false);
     }
-    setNoteModalOpen(false);
+  };
+
+  const openHighlightCreator = async () => {
+    setHighlightTitle("");
+    setSelectedStoryIds([]);
+    setHighlightModalOpen(true);
+    const res = await fetch("/api/highlights", { cache: "no-store" });
+    if (res.ok) {
+      const data = (await res.json()) as { availableStories?: StoryItemDTO[] };
+      setAvailableStories(data.availableStories ?? []);
+    }
+  };
+
+  const createHighlight = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!highlightTitle.trim() || selectedStoryIds.length === 0) return;
+    setHighlightSaving(true);
+    try {
+      const res = await fetch("/api/highlights", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: highlightTitle.trim(),
+          storyIds: selectedStoryIds,
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { highlight: StoryHighlightDTO };
+        setHighlights((prev) => [data.highlight, ...prev]);
+        setHighlightModalOpen(false);
+      }
+    } finally {
+      setHighlightSaving(false);
+    }
+  };
+
+  const deleteHighlight = async (id: string) => {
+    const res = await fetch(`/api/highlights/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      setHighlights((prev) => prev.filter((h) => h.id !== id));
+    }
   };
 
   if (loading) {
@@ -234,9 +304,11 @@ export default function ProfilePage() {
       ? posts.filter((p) => p.isReel)
       : tab === "saved"
         ? savedPosts
-        : tab === "reposts" || tab === "tagged"
-          ? []
-          : posts;
+        : tab === "reposts"
+          ? repostedPosts
+          : tab === "tagged"
+            ? taggedPosts
+            : posts;
 
   const isLockedPrivate =
     profile.isPrivate && !profile.isOwnProfile && !profile.isFollowing;
@@ -250,14 +322,14 @@ export default function ProfilePage() {
         <div className="flex items-start gap-6 md:gap-11">
           {/* Avatar + Note Bubble */}
           <div className="relative flex shrink-0 justify-center pt-2">
-            {profile.isOwnProfile && (
+            {profile.isOwnProfile ? (
               <button
                 type="button"
                 onClick={() => {
                   setNoteDraft(noteText);
                   setNoteModalOpen(true);
                 }}
-                className="absolute -top-2 left-1/2 z-10 h-[31px] -translate-x-1/2 whitespace-nowrap rounded-2xl px-3 text-[14px] leading-[18px] transition-transform hover:scale-105"
+                className="absolute -top-2 left-1/2 z-10 h-[31px] max-w-[140px] -translate-x-1/2 truncate rounded-2xl px-3 text-[14px] leading-[18px] transition-transform hover:scale-105"
                 style={{
                   backgroundColor: "var(--ig-bg-elevated)",
                   color: noteText ? "var(--ig-text-primary)" : "var(--ig-text-secondary)",
@@ -267,7 +339,19 @@ export default function ProfilePage() {
               >
                 {noteText || "Note..."}
               </button>
-            )}
+            ) : noteText ? (
+              <div
+                className="absolute -top-2 left-1/2 z-10 h-[31px] max-w-[140px] -translate-x-1/2 truncate rounded-2xl px-3 py-1.5 text-[14px] leading-[18px]"
+                style={{
+                  backgroundColor: "var(--ig-bg-elevated)",
+                  color: "var(--ig-text-primary)",
+                  boxShadow: "0 4px 12px rgba(0, 0, 0, 0.12)",
+                  border: "1px solid var(--ig-border-light)",
+                }}
+              >
+                {noteText}
+              </div>
+            ) : null}
 
             <StoryRingAvatar
               src={profile.avatarUrl}
@@ -433,26 +517,77 @@ export default function ProfilePage() {
         </div>
 
         {/* Story Highlights Strip */}
-        {profile.isOwnProfile && (
-          <div className="mt-7 flex items-center gap-5 overflow-x-auto pb-1">
-            <button
-              type="button"
-              onClick={() => openCreateModal("STORY")}
-              className="group flex w-[85px] flex-col items-center gap-1.5"
-            >
-              <div
-                className="flex h-[77px] w-[77px] items-center justify-center rounded-full border p-1 transition-colors"
-                style={{ borderColor: "var(--ig-border)" }}
+        {(profile.isOwnProfile || highlights.length > 0) && !isLockedPrivate && (
+          <div className="no-scrollbar mt-7 flex items-center gap-5 overflow-x-auto pb-1">
+            {highlights.map((h) => {
+              const safeCover = sanitizeMediaUrl(
+                h.coverUrl || h.stories[0]?.mediaUrl
+              );
+              return (
+                <div key={h.id} className="group relative flex w-[85px] shrink-0 flex-col items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (h.stories.length > 0) {
+                        setActiveStoryModal({
+                          groups: [{ author: profile, hasUnviewed: false, stories: h.stories }],
+                          startIndex: 0,
+                        });
+                      }
+                    }}
+                    className="flex h-[77px] w-[77px] items-center justify-center rounded-full border p-1 transition-transform hover:scale-105"
+                    style={{ borderColor: "var(--ig-border)" }}
+                  >
+                    <div
+                      className="h-full w-full overflow-hidden rounded-full"
+                      style={{ backgroundColor: "var(--ig-bg-surface)" }}
+                    >
+                      {safeCover && (
+                        <img
+                          src={safeCover}
+                          alt={h.title}
+                          className="h-full w-full object-cover"
+                        />
+                      )}
+                    </div>
+                  </button>
+                  {profile.isOwnProfile && (
+                    <button
+                      type="button"
+                      onClick={() => void deleteHighlight(h.id)}
+                      aria-label={`Delete highlight ${h.title}`}
+                      className="absolute right-0 top-0 hidden h-6 w-6 items-center justify-center rounded-full bg-black/75 text-white group-hover:flex"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  <span className="w-full truncate text-center text-[12px] font-semibold leading-4">
+                    {h.title}
+                  </span>
+                </div>
+              );
+            })}
+
+            {profile.isOwnProfile && (
+              <button
+                type="button"
+                onClick={() => void openHighlightCreator()}
+                className="group flex w-[85px] shrink-0 flex-col items-center gap-1.5"
               >
                 <div
-                  className="flex h-full w-full items-center justify-center rounded-full transition-colors group-hover:opacity-80"
-                  style={{ backgroundColor: "var(--ig-bg-surface)" }}
+                  className="flex h-[77px] w-[77px] items-center justify-center rounded-full border p-1 transition-colors"
+                  style={{ borderColor: "var(--ig-border)" }}
                 >
-                  <Plus className="h-8 w-8 stroke-[1.5] text-[var(--ig-text-secondary)]" />
+                  <div
+                    className="flex h-full w-full items-center justify-center rounded-full transition-colors group-hover:opacity-80"
+                    style={{ backgroundColor: "var(--ig-bg-surface)" }}
+                  >
+                    <Plus className="h-8 w-8 stroke-[1.5] text-[var(--ig-text-secondary)]" />
+                  </div>
                 </div>
-              </div>
-              <span className="text-[12px] font-semibold leading-4">New</span>
-            </button>
+                <span className="text-[12px] font-semibold leading-4">New</span>
+              </button>
+            )}
           </div>
         )}
       </header>
@@ -751,9 +886,109 @@ export default function ProfilePage() {
               </button>
               <button
                 type="submit"
-                className="ig-btn-primary flex-1 rounded-lg py-2 text-sm font-semibold"
+                disabled={noteSaving}
+                className="ig-btn-primary flex-1 rounded-lg py-2 text-sm font-semibold disabled:opacity-50"
               >
-                Share
+                {noteSaving ? "Saving..." : "Share"}
+              </button>
+            </div>
+            <p className="mt-2.5 text-center text-[11px] text-[var(--ig-text-secondary)]">
+              Notes disappear after 24 hours. Leave empty to clear.
+            </p>
+          </form>
+        </div>
+      )}
+
+      {/* New Story Highlight Modal */}
+      {highlightModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
+          onClick={() => setHighlightModalOpen(false)}
+        >
+          <form
+            onSubmit={createHighlight}
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[520px] w-full max-w-[420px] flex-col overflow-hidden rounded-2xl border p-5"
+            style={{
+              backgroundColor: "var(--ig-bg-elevated)",
+              borderColor: "var(--ig-border)",
+            }}
+          >
+            <h3 className="mb-3 text-center text-base font-semibold">New highlight</h3>
+            <input
+              type="text"
+              required
+              maxLength={40}
+              value={highlightTitle}
+              onChange={(e) => setHighlightTitle(e.target.value)}
+              placeholder="Highlight name"
+              className="mb-3 w-full rounded-lg border bg-transparent px-3.5 py-2.5 text-sm focus:outline-none"
+              style={{ borderColor: "var(--ig-border)" }}
+            />
+            {availableStories.length === 0 ? (
+              <div className="py-6 text-center text-sm text-[var(--ig-text-secondary)]">
+                <p>No stories available yet.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHighlightModalOpen(false);
+                    openCreateModal("STORY");
+                  }}
+                  className="mt-2 font-semibold"
+                  style={{ color: "var(--ig-accent-blue)" }}
+                >
+                  Create a story first
+                </button>
+              </div>
+            ) : (
+              <div className="mb-4 grid max-h-[260px] grid-cols-3 gap-2 overflow-y-auto">
+                {availableStories.map((s) => {
+                  const safeUrl = sanitizeMediaUrl(s.mediaUrl);
+                  const checked = selectedStoryIds.includes(s.id);
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() =>
+                        setSelectedStoryIds((prev) =>
+                          prev.includes(s.id)
+                            ? prev.filter((id) => id !== s.id)
+                            : [...prev, s.id]
+                        )
+                      }
+                      className={`relative aspect-[9/16] overflow-hidden rounded-lg border-2 ${
+                        checked ? "border-[#0095F6]" : "border-transparent"
+                      }`}
+                    >
+                      {safeUrl && s.mediaType === "VIDEO" ? (
+                        <video src={safeUrl} className="h-full w-full object-cover" />
+                      ) : safeUrl ? (
+                        <img src={safeUrl} alt="Story" className="h-full w-full object-cover" />
+                      ) : null}
+                      {checked && (
+                        <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#0095F6] text-[11px] font-bold text-white">
+                          ✓
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setHighlightModalOpen(false)}
+                className="ig-btn-secondary flex-1 rounded-lg py-2 text-sm font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={highlightSaving || !highlightTitle.trim() || selectedStoryIds.length === 0}
+                className="ig-btn-primary flex-1 rounded-lg py-2 text-sm font-semibold disabled:opacity-50"
+              >
+                {highlightSaving ? "Creating..." : "Done"}
               </button>
             </div>
           </form>
@@ -778,6 +1013,14 @@ export default function ProfilePage() {
               style={{ borderColor: "var(--ig-border)" }}
             >
               {profile.isBlocked ? "Unblock" : "Block"}
+            </button>
+            <button
+              type="button"
+              onClick={handleMute}
+              className="w-full border-b py-3.5 font-semibold"
+              style={{ borderColor: "var(--ig-border)" }}
+            >
+              {profile.isMuted ? "Unmute" : "Mute"}
             </button>
             <button
               type="button"

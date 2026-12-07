@@ -3,10 +3,11 @@ import { prisma } from "@gramoss/db";
 import {
   createPostSchema,
   extractHashtags,
+  extractMentions,
   sanitizePlainText,
 } from "@gramoss/shared";
 import { guardMutation, parseBody } from "@/lib/api-helpers";
-import { hydratePosts } from "@/lib/queries";
+import { POST_INCLUDE, hydratePosts } from "@/lib/queries";
 
 export async function POST(req: NextRequest) {
   const guard = await guardMutation(req, "write");
@@ -17,6 +18,16 @@ export async function POST(req: NextRequest) {
 
   const cleanCaption = sanitizePlainText(parsed.data.caption ?? "");
   const hashtags = extractHashtags(cleanCaption);
+  const tagCandidates = Array.from(
+    new Set([
+      ...extractMentions(cleanCaption),
+      ...(parsed.data.taggedUsernames ?? []).map((u) =>
+        u.trim().replace(/^@/, "").toLowerCase()
+      ),
+    ])
+  )
+    .filter(Boolean)
+    .slice(0, 20);
 
   const post = await prisma.$transaction(async (tx) => {
     const created = await tx.post.create({
@@ -46,35 +57,7 @@ export async function POST(req: NextRequest) {
           })),
         },
       },
-      include: {
-        author: {
-          select: {
-            id: true,
-            username: true,
-            displayName: true,
-            avatarUrl: true,
-            isVerified: true,
-            isPrivate: true,
-          },
-        },
-        media: { orderBy: { order: "asc" } },
-        comments: {
-          where: { parentId: null },
-          take: 2,
-          include: {
-            author: {
-              select: {
-                id: true,
-                username: true,
-                displayName: true,
-                avatarUrl: true,
-                isVerified: true,
-                isPrivate: true,
-              },
-            },
-          },
-        },
-      },
+      include: POST_INCLUDE,
     });
 
     for (const tagName of hashtags) {
@@ -86,6 +69,31 @@ export async function POST(req: NextRequest) {
       await tx.postHashtag.create({
         data: { postId: created.id, hashtagId: tag.id },
       });
+    }
+
+    if (tagCandidates.length > 0) {
+      const matchedUsers = await tx.user.findMany({
+        where: { username: { in: tagCandidates } },
+        select: { id: true },
+      });
+      if (matchedUsers.length > 0) {
+        await tx.postTag.createMany({
+          data: matchedUsers.map((u) => ({ postId: created.id, userId: u.id })),
+          skipDuplicates: true,
+        });
+        const notifyUsers = matchedUsers.filter((u) => u.id !== guard.auth.user.id);
+        if (notifyUsers.length > 0) {
+          await tx.notification.createMany({
+            data: notifyUsers.map((u) => ({
+              recipientId: u.id,
+              actorId: guard.auth.user.id,
+              type: "MENTION",
+              postId: created.id,
+              message: "tagged you in a post.",
+            })),
+          });
+        }
+      }
     }
 
     return created;
