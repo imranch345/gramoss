@@ -1,8 +1,16 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Disc3, MoreHorizontal, Music2, Volume2, VolumeX } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Disc3,
+  MoreHorizontal,
+  Repeat2,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import { formatCompactCount, type PostDTO } from "@gramoss/shared";
 import {
   BookmarkIcon,
@@ -18,6 +26,9 @@ export default function ReelsPage() {
   const [reels, setReels] = useState<PostDTO[]>([]);
   const [muted, setMuted] = useState(true);
   const [loading, setLoading] = useState(true);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const reelRefs = useRef<Array<HTMLDivElement | null>>([]);
 
   useEffect(() => {
     void fetch("/api/reels", { cache: "no-store" })
@@ -25,6 +36,50 @@ export default function ReelsPage() {
       .then((data: { reels: PostDTO[] }) => setReels(data.reels || []))
       .finally(() => setLoading(false));
   }, []);
+
+  const scrollToIndex = useCallback(
+    (idx: number) => {
+      const clamped = Math.max(0, Math.min(reels.length - 1, idx));
+      setActiveIndex(clamped);
+      reelRefs.current[clamped]?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    },
+    [reels.length]
+  );
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        scrollToIndex(activeIndex + 1);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        scrollToIndex(activeIndex - 1);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeIndex, scrollToIndex]);
+
+  const handleScroll = () => {
+    const container = scrollContainerRef.current;
+    if (!container || reels.length === 0) return;
+    const mid = container.scrollTop + container.clientHeight / 2;
+    let closest = 0;
+    let bestDist = Infinity;
+    reelRefs.current.forEach((el, idx) => {
+      if (!el) return;
+      const center = el.offsetTop + el.offsetHeight / 2;
+      const dist = Math.abs(center - mid);
+      if (dist < bestDist) {
+        bestDist = dist;
+        closest = idx;
+      }
+    });
+    setActiveIndex(closest);
+  };
 
   const toggleLike = async (reel: PostDTO) => {
     if (!user) {
@@ -89,61 +144,40 @@ export default function ReelsPage() {
   if (loading) {
     return (
       <div className="flex h-[calc(100vh-80px)] items-center justify-center">
-        <div className="h-[82vh] w-[380px] animate-pulse rounded-xl bg-[var(--ig-bg-surface)]" />
+        <div className="h-[min(86vh,803px)] aspect-[9/16] animate-pulse rounded-[6px] bg-[var(--ig-bg-surface)]" />
       </div>
     );
   }
 
   return (
-    <div className="flex h-[calc(100vh-110px)] md:h-screen snap-y snap-mandatory flex-col items-center overflow-y-auto py-4 gap-6 no-scrollbar">
-      {reels.length === 0 ? (
-        <div className="my-auto text-center text-sm text-[var(--ig-text-secondary)]">
-          No reels yet. Use Create &rarr; Reel to publish your first vertical video!
-        </div>
-      ) : (
-        reels.map((reel) => {
-          const media = reel.media[0];
-          const isOwn = user?.id === reel.author.id;
-          return (
-            <div
-              key={reel.id}
-              className="flex snap-center items-end gap-4 shrink-0"
-            >
-              {/* 9:16 Video/Media Frame */}
-              <div className="relative h-[calc(100vh-130px)] md:h-[86vh] aspect-[9/16] overflow-hidden rounded-lg bg-black shadow-2xl">
-                {media?.type === "VIDEO" ? (
-                  <video
-                    src={media.url}
-                    autoPlay
-                    loop
-                    muted={muted}
-                    playsInline
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <img
-                    src={media?.url}
-                    alt={reel.caption || "Reel"}
-                    className="h-full w-full object-cover"
-                  />
-                )}
-
-                {/* Mute button */}
-                <button
-                  type="button"
-                  onClick={() => setMuted((m) => !m)}
-                  aria-label={muted ? "Unmute" : "Mute"}
-                  className="absolute right-3 top-3 rounded-full bg-black/50 p-2 text-white hover:bg-black/75"
-                >
-                  {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-                </button>
-
-                {/* Bottom-left metadata overlay */}
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent p-4 text-white">
-                  <div className="mb-2 flex items-center gap-2.5">
+    <div className="relative">
+      <div
+        ref={scrollContainerRef}
+        onScroll={handleScroll}
+        className="flex h-[calc(100vh-110px)] md:h-screen snap-y snap-mandatory flex-col items-center gap-6 overflow-y-auto py-4 no-scrollbar"
+      >
+        {reels.length === 0 ? (
+          <div className="my-auto text-center text-sm text-[var(--ig-text-secondary)]">
+            No reels yet. Use Create &rarr; Reel to publish your first vertical video!
+          </div>
+        ) : (
+          reels.map((reel, idx) => {
+            const media = reel.media[0];
+            const isOwn = user?.id === reel.author.id;
+            return (
+              <div
+                key={reel.id}
+                ref={(el) => {
+                  reelRefs.current[idx] = el;
+                }}
+                className="relative flex snap-center items-end shrink-0"
+              >
+                {/* Left External Info Panel (Desktop lg+, matching Instagram 305px left column) */}
+                <div className="hidden lg:flex w-[305px] shrink-0 flex-col justify-end pr-4 pb-1">
+                  <div className="flex items-center gap-2.5">
                     <Link
                       href={`/${reel.author.username}`}
-                      className="flex items-center gap-2"
+                      className="flex min-w-0 items-center gap-2"
                     >
                       <img
                         src={
@@ -151,16 +185,21 @@ export default function ReelsPage() {
                           "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&q=80"
                         }
                         alt={reel.author.username}
-                        className="h-8 w-8 rounded-full object-cover"
+                        className="h-8 w-8 shrink-0 rounded-full object-cover"
                       />
-                      <span className="text-sm font-semibold">{reel.author.username}</span>
-                      {reel.author.isVerified && <VerifiedBadge className="h-3.5 w-3.5" />}
+                      <span className="truncate text-[14px] font-semibold leading-[18px]">
+                        {reel.author.username}
+                      </span>
+                      {reel.author.isVerified && (
+                        <VerifiedBadge className="h-3.5 w-3.5 shrink-0" />
+                      )}
                     </Link>
                     {!isOwn && (
                       <button
                         type="button"
                         onClick={() => void toggleFollowAuthor(reel)}
-                        className="rounded-md border border-white/60 px-2.5 py-0.5 text-xs font-semibold hover:bg-white/15"
+                        className="ml-1 shrink-0 text-[14px] font-semibold leading-[18px] hover:opacity-75"
+                        style={{ color: "var(--ig-accent-blue-hover)" }}
                       >
                         {reel.author.isFollowing
                           ? "Following"
@@ -170,70 +209,199 @@ export default function ReelsPage() {
                       </button>
                     )}
                   </div>
-
                   {reel.caption && (
-                    <p className="mb-2 line-clamp-2 text-sm">{reel.caption}</p>
+                    <p className="mt-2 line-clamp-3 text-[14px] leading-[18px]">
+                      {reel.caption}
+                    </p>
+                  )}
+                </div>
+
+                {/* Center 9:16 Video Frame (451x803px target on desktop, 6px radius) */}
+                <div className="relative h-[calc(100vh-130px)] md:h-[min(88vh,803px)] aspect-[9/16] overflow-hidden rounded-[6px] border border-white/10 bg-black">
+                  {media?.type === "VIDEO" ? (
+                    <video
+                      src={media.url}
+                      autoPlay
+                      loop
+                      muted={muted}
+                      playsInline
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <img
+                      src={media?.url}
+                      alt={reel.caption || "Reel"}
+                      className="h-full w-full object-cover"
+                    />
                   )}
 
-                  <div className="flex items-center gap-1.5 text-xs text-white/90">
-                    <Music2 className="h-3.5 w-3.5" />
-                    <span className="truncate">
-                      {reel.audioName || `Original Audio · ${reel.author.username}`}
-                    </span>
+                  {/* Mute button at bottom-right (28x28px, backdrop blur 16px, 12px icon) */}
+                  <button
+                    type="button"
+                    onClick={() => setMuted((m) => !m)}
+                    aria-label={muted ? "Unmute" : "Mute"}
+                    className="absolute bottom-4 right-4 z-10 flex h-7 w-7 items-center justify-center rounded-[16px] bg-[#303030]/40 text-white backdrop-blur-[16px] hover:bg-[#303030]/60"
+                  >
+                    {muted ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
+                  </button>
+
+                  {/* Mobile-only bottom-left overlay */}
+                  <div className="lg:hidden absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent p-4 pr-14 text-white">
+                    <div className="mb-2 flex items-center gap-2.5">
+                      <Link
+                        href={`/${reel.author.username}`}
+                        className="flex items-center gap-2"
+                      >
+                        <img
+                          src={
+                            reel.author.avatarUrl ||
+                            "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&q=80"
+                          }
+                          alt={reel.author.username}
+                          className="h-8 w-8 rounded-full object-cover"
+                        />
+                        <span className="text-[14px] font-semibold leading-[18px]">
+                          {reel.author.username}
+                        </span>
+                        {reel.author.isVerified && <VerifiedBadge className="h-3.5 w-3.5" />}
+                      </Link>
+                      {!isOwn && (
+                        <button
+                          type="button"
+                          onClick={() => void toggleFollowAuthor(reel)}
+                          className="rounded-md border border-white/60 px-2.5 py-0.5 text-xs font-semibold hover:bg-white/15"
+                        >
+                          {reel.author.isFollowing
+                            ? "Following"
+                            : reel.author.followStatus === "PENDING"
+                              ? "Requested"
+                              : "Follow"}
+                        </button>
+                      )}
+                    </div>
+                    {reel.caption && (
+                      <p className="line-clamp-2 text-[14px] leading-[18px]">
+                        {reel.caption}
+                      </p>
+                    )}
                   </div>
                 </div>
-              </div>
 
-              {/* Floating Right Action Rail */}
-              <div className="flex flex-col items-center gap-5 pb-3">
-                <button
-                  type="button"
-                  onClick={() => toggleLike(reel)}
-                  className="flex flex-col items-center gap-1"
-                >
-                  <HeartIcon filled={reel.isLiked} className="h-6 w-6" />
-                  <span className="text-xs font-medium">
-                    {formatCompactCount(reel.likesCount)}
-                  </span>
-                </button>
+                {/* Right External Action Rail (60px wide, 20px item spacing, 12px/16px regular counts) */}
+                <div className="ml-3 mb-1 flex w-[60px] shrink-0 flex-col items-center justify-end gap-5">
+                  <button
+                    type="button"
+                    onClick={() => toggleLike(reel)}
+                    className="flex flex-col items-center gap-1 hover:opacity-70"
+                  >
+                    <HeartIcon filled={reel.isLiked} className="h-6 w-6" />
+                    <span className="text-[12px] font-normal leading-[16px]">
+                      {formatCompactCount(reel.likesCount)}
+                    </span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => setActivePostModal(reel)}
-                  className="flex flex-col items-center gap-1"
-                >
-                  <CommentIcon className="h-6 w-6" />
-                  <span className="text-xs font-medium">
-                    {formatCompactCount(reel.commentsCount)}
-                  </span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setActivePostModal(reel)}
+                    className="flex flex-col items-center gap-1 hover:opacity-70"
+                  >
+                    <CommentIcon className="h-6 w-6" />
+                    <span className="text-[12px] font-normal leading-[16px]">
+                      {formatCompactCount(reel.commentsCount)}
+                    </span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    void navigator.clipboard?.writeText(
-                      `${window.location.origin}/${reel.author.username}`
-                    )
-                  }
-                >
-                  <ShareIcon className="h-6 w-6" />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void navigator.clipboard?.writeText(
+                        `${window.location.origin}/${reel.author.username}`
+                      )
+                    }
+                    aria-label="Repost"
+                    className="flex flex-col items-center gap-1 hover:opacity-70"
+                  >
+                    <Repeat2 className="h-6 w-6 stroke-[1.75]" />
+                  </button>
 
-                <button type="button" onClick={() => toggleSave(reel)}>
-                  <BookmarkIcon filled={reel.isSaved} className="h-6 w-6" />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void navigator.clipboard?.writeText(
+                        `${window.location.origin}/${reel.author.username}`
+                      )
+                    }
+                    aria-label="Share"
+                    className="flex flex-col items-center gap-1 hover:opacity-70"
+                  >
+                    <ShareIcon className="h-6 w-6" />
+                  </button>
 
-                <button type="button" onClick={() => setActivePostModal(reel)}>
-                  <MoreHorizontal className="h-6 w-6" />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleSave(reel)}
+                    aria-label="Save"
+                    className="hover:opacity-70"
+                  >
+                    <BookmarkIcon filled={reel.isSaved} className="h-6 w-6" />
+                  </button>
 
-                <div className="flex h-7 w-7 items-center justify-center rounded-md border border-[var(--ig-border)]">
-                  <Disc3 className="h-4 w-4 animate-spin" style={{ animationDuration: "6s" }} />
+                  <button
+                    type="button"
+                    onClick={() => setActivePostModal(reel)}
+                    aria-label="More options"
+                    className="hover:opacity-70"
+                  >
+                    <MoreHorizontal className="h-6 w-6" />
+                  </button>
+
+                  <Link
+                    href={`/${reel.author.username}`}
+                    aria-label="Audio source"
+                    className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-[4px] border border-[var(--ig-border)]"
+                  >
+                    <Disc3 className="h-4 w-4" />
+                  </Link>
                 </div>
+
+                {/* Invisible Spacer on lg+ so the 9:16 video stays visually centered */}
+                <div className="hidden lg:block w-[233px] shrink-0" />
               </div>
-            </div>
-          );
-        })
+            );
+          })
+        )}
+      </div>
+
+      {/* Fixed Right-Edge Prev / Next Navigation Buttons (44x44px circular white pills) */}
+      {reels.length > 1 && (
+        <div className="fixed right-6 top-1/2 z-20 hidden -translate-y-1/2 flex-col gap-4 md:flex">
+          <button
+            type="button"
+            disabled={activeIndex <= 0}
+            onClick={() => scrollToIndex(activeIndex - 1)}
+            aria-label="Navigate to previous reel"
+            className="flex h-11 w-11 items-center justify-center rounded-full p-2 shadow-[0_4px_12px_rgba(0,0,0,0.15)] transition-opacity disabled:opacity-40"
+            style={{
+              backgroundColor: "var(--ig-bg-elevated)",
+              color: "var(--ig-text-primary)",
+            }}
+          >
+            <ChevronUp className="h-6 w-6" />
+          </button>
+          <button
+            type="button"
+            disabled={activeIndex >= reels.length - 1}
+            onClick={() => scrollToIndex(activeIndex + 1)}
+            aria-label="Navigate to next reel"
+            className="flex h-11 w-11 items-center justify-center rounded-full p-2 shadow-[0_4px_12px_rgba(0,0,0,0.15)] transition-opacity disabled:opacity-40"
+            style={{
+              backgroundColor: "var(--ig-bg-elevated)",
+              color: "var(--ig-text-primary)",
+            }}
+          >
+            <ChevronDown className="h-6 w-6" />
+          </button>
+        </div>
       )}
     </div>
   );

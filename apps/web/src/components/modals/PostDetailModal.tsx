@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Repeat2, Smile, X } from "lucide-react";
 import {
   formatRelativeTime,
   MEDIA_FILTERS,
@@ -115,13 +115,14 @@ export function PostDetailModal() {
         <X className="h-7 w-7" />
       </button>
 
+      {/* 16px outer rounded corners matching Instagram Web Post Detail Modal */}
       <div
-        className="flex h-full max-h-[820px] w-full max-w-[1060px] flex-col overflow-hidden rounded-sm md:flex-row"
+        className="flex h-full max-h-[min(calc(100vh-40px),795px)] w-full max-w-[min(calc(100%-32px),1130px)] flex-col overflow-hidden rounded-[16px] md:flex-row"
         style={{ backgroundColor: "var(--ig-bg-primary)" }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Left Media */}
-        <div className="relative flex flex-1 items-center justify-center bg-black">
+        <div className="relative flex min-h-[300px] flex-1 items-center justify-center bg-black md:min-h-[450px]">
           {media && media.type === "VIDEO" ? (
             <video
               src={media.url}
@@ -164,44 +165,47 @@ export function PostDetailModal() {
           )}
         </div>
 
-        {/* Right Details & Comments */}
+        {/* Right Details & Comments (460-500px wide) */}
         <div
-          className="flex w-full flex-col border-l md:w-[420px]"
-          style={{ borderColor: "var(--ig-border)" }}
+          className="flex w-full flex-col border-l md:w-[460px] lg:w-[500px]"
+          style={{ borderColor: "var(--ig-border-light)" }}
         >
-          {/* Author Header */}
+          {/* Author Header (60px tall, 32px avatar, 14px/18px/600 username) */}
           <div
-            className="flex items-center gap-3 border-b px-4 py-3.5"
-            style={{ borderColor: "var(--ig-border)" }}
+            className="flex h-[60px] shrink-0 items-center gap-3 border-b px-4"
+            style={{ borderColor: "var(--ig-border-light)" }}
           >
             <StoryRingAvatar
               src={post.author.avatarUrl}
               username={post.author.username}
               size={32}
             />
-            <div className="flex-1 leading-tight">
+            <div className="flex-1 leading-[18px]">
               <div className="flex items-center gap-1">
                 <Link
                   href={`/${post.author.username}`}
                   onClick={() => setActivePostModal(null)}
-                  className="text-sm font-semibold hover:opacity-70"
+                  className="text-[14px] font-semibold leading-[18px] hover:opacity-70"
                 >
                   {post.author.username}
                 </Link>
                 {post.author.isVerified && <VerifiedBadge className="h-3.5 w-3.5" />}
               </div>
               {post.location && (
-                <div className="text-xs" style={{ color: "var(--ig-text-secondary)" }}>
+                <div
+                  className="text-[12px] leading-[16px]"
+                  style={{ color: "var(--ig-text-secondary)" }}
+                >
                   {post.location}
                 </div>
               )}
             </div>
           </div>
 
-          {/* Scrollable Caption + Comments */}
-          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+          {/* Scrollable Caption + Comments (14px/18px) */}
+          <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
             {post.caption && (
-              <div className="flex gap-3 text-sm">
+              <div className="flex gap-3 text-[14px] leading-[18px]">
                 <StoryRingAvatar
                   src={post.author.avatarUrl}
                   username={post.author.username}
@@ -217,7 +221,7 @@ export function PostDetailModal() {
                   </Link>
                   <span>{post.caption}</span>
                   <div
-                    className="mt-1.5 text-xs"
+                    className="mt-1.5 text-[12px] leading-[16px]"
                     style={{ color: "var(--ig-text-secondary)" }}
                   >
                     {formatRelativeTime(post.createdAt)}
@@ -227,7 +231,7 @@ export function PostDetailModal() {
             )}
 
             {comments.map((c) => (
-              <div key={c.id} className="flex gap-3 text-sm">
+              <div key={c.id} className="flex gap-3 text-[14px] leading-[18px]">
                 <StoryRingAvatar
                   src={c.author.avatarUrl}
                   username={c.author.username}
@@ -245,7 +249,7 @@ export function PostDetailModal() {
                     <span>{c.text}</span>
                   </div>
                   <div
-                    className="mt-1 text-xs"
+                    className="mt-1 text-[12px] leading-[16px]"
                     style={{ color: "var(--ig-text-secondary)" }}
                   >
                     {formatRelativeTime(c.createdAt)}
@@ -255,25 +259,26 @@ export function PostDetailModal() {
             ))}
           </div>
 
-          {/* Bottom Actions + Input */}
+          {/* Bottom Actions + Likes (40px icon bar, #efefef / #dbdfe4 border, 14px/18px likes) */}
           <div
-            className="border-t px-4 py-3"
-            style={{ borderColor: "var(--ig-border)" }}
+            className="border-t px-4 py-2.5"
+            style={{ borderColor: "var(--ig-border-light)" }}
           >
-            <div className="mb-2 flex items-center justify-between">
+            <div className="mb-1.5 flex h-[36px] items-center justify-between">
               <div className="flex items-center gap-4">
-                <button type="button" onClick={toggleLike}>
+                <button type="button" onClick={toggleLike} className="hover:opacity-70">
                   <HeartIcon filled={post.isLiked} className="h-6 w-6" />
                 </button>
                 <CommentIcon className="h-6 w-6" />
+                <Repeat2 className="h-6 w-6 stroke-[1.75]" />
                 <ShareIcon className="h-6 w-6" />
               </div>
-              <button type="button" onClick={toggleSave}>
+              <button type="button" onClick={toggleSave} className="hover:opacity-70">
                 <BookmarkIcon filled={post.isSaved} className="h-6 w-6" />
               </button>
             </div>
             {!post.hideLikeAndViewCounts && (
-              <div className="text-sm font-semibold">
+              <div className="text-[14px] font-semibold leading-[18px]">
                 {post.likesCount.toLocaleString()} {post.likesCount === 1 ? "like" : "likes"}
               </div>
             )}
@@ -285,23 +290,33 @@ export function PostDetailModal() {
             </div>
           </div>
 
+          {/* Comment Input Bar (44px tall, Emoji icon left, 14px/18px input) */}
           {!post.commentsDisabled && (
             <form
               onSubmit={handleComment}
-              className="flex items-center gap-2 border-t px-4 py-3"
-              style={{ borderColor: "var(--ig-border)" }}
+              className="flex h-[46px] items-center gap-3 border-t px-4"
+              style={{ borderColor: "var(--ig-border-light)" }}
             >
+              <button
+                type="button"
+                aria-label="Add emoji"
+                onClick={() => setText((t) => `${t}❤️`)}
+                className="shrink-0 hover:opacity-70"
+              >
+                <Smile className="h-6 w-6" />
+              </button>
               <input
                 type="text"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder="Add a comment..."
-                className="flex-1 bg-transparent text-sm focus:outline-none"
+                className="flex-1 bg-transparent text-[14px] leading-[18px] focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={!text.trim() || submitting}
-                className="text-sm font-semibold text-[#0095F6] disabled:opacity-40"
+                className="text-[14px] font-semibold leading-[18px] disabled:opacity-40"
+                style={{ color: "var(--ig-accent-blue)" }}
               >
                 Post
               </button>

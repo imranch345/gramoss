@@ -44,16 +44,15 @@ export function SearchDrawer() {
 
   return (
     <aside
-      className="fixed inset-y-0 left-0 z-40 w-full border-r md:left-[72px] md:w-[397px] md:rounded-r-2xl"
+      className="fixed inset-y-0 left-0 z-40 w-full border-r md:left-[72px] md:w-[460px]"
       style={{
         backgroundColor: "var(--ig-bg-primary)",
-        borderColor: "var(--ig-border)",
-        boxShadow: "var(--ig-shadow)",
+        borderColor: "var(--ig-border-light)",
       }}
     >
-      <div className="border-b p-5" style={{ borderColor: "var(--ig-border)" }}>
-        <div className="mb-6 flex items-center justify-between">
-          <h2 className="text-2xl font-semibold">Search</h2>
+      <div className="border-b p-5" style={{ borderColor: "var(--ig-border-light)" }}>
+        <div className="mb-5 flex items-center justify-between">
+          <h2 className="text-[24px] font-bold leading-[30px]">Search</h2>
           <button
             type="button"
             onClick={() => setActiveDrawer("none")}
@@ -64,17 +63,17 @@ export function SearchDrawer() {
         </div>
 
         <div
-          className="flex items-center gap-2 rounded-lg px-3.5 py-2"
-          style={{ backgroundColor: "var(--ig-bg-surface)" }}
+          className="flex h-[40px] items-center gap-2.5 rounded-[25px] px-4"
+          style={{ backgroundColor: "var(--ig-bg-secondary)" }}
         >
-          <Search className="h-4 w-4 text-[var(--ig-text-secondary)]" />
+          <Search className="h-4 w-4 text-[#8e8e8e]" />
           <input
             type="text"
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search"
-            className="flex-1 bg-transparent text-sm focus:outline-none"
+            className="flex-1 bg-transparent text-[16px] leading-[18px] focus:outline-none"
           />
           {query && (
             <button type="button" onClick={() => setQuery("")}>

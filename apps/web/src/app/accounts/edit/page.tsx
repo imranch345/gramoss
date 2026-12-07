@@ -9,6 +9,7 @@ import {
   KeyRound,
   Lock,
   Moon,
+  Search,
   ShieldCheck,
   Smartphone,
   Sun,
@@ -26,11 +27,42 @@ type SettingsTab =
   | "sessions"
   | "audit";
 
+function IgSwitch({
+  checked,
+  onChange,
+  ariaLabel,
+}: {
+  checked: boolean;
+  onChange: () => void;
+  ariaLabel?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={ariaLabel}
+      onClick={onChange}
+      className="relative h-[24px] w-[40px] shrink-0 rounded-[16px] transition-colors"
+      style={{
+        backgroundColor: checked ? "var(--ig-text-primary)" : "#6a717a",
+      }}
+    >
+      <span
+        className={`absolute left-[2px] top-[2px] h-[20px] w-[20px] rounded-[14px] bg-white shadow transition-transform ${
+          checked ? "translate-x-[16px]" : "translate-x-0"
+        }`}
+      />
+    </button>
+  );
+}
+
 function SettingsContent() {
   const searchParams = useSearchParams();
   const { user, refreshUser, theme, toggleTheme } = useApp();
   const urlTab = (searchParams.get("tab") as SettingsTab) || "profile";
   const [tab, setTab] = useState<SettingsTab>(urlTab);
+  const [navSearch, setNavSearch] = useState("");
 
   useEffect(() => {
     setTab(urlTab);
@@ -105,7 +137,7 @@ function SettingsContent() {
         </p>
         <Link
           href="/accounts/login"
-          className="rounded-lg bg-[#0095F6] px-5 py-2 text-sm font-semibold text-white"
+          className="ig-btn-primary inline-flex h-[32px] items-center rounded-[8px] px-4 text-[14px] font-semibold leading-[18px]"
         >
           Log in
         </Link>
@@ -272,93 +304,171 @@ function SettingsContent() {
     void loadSecurityLists();
   };
 
-  const navItems: Array<{ id: SettingsTab; label: string; icon: React.ReactNode }> = [
-    { id: "profile", label: "Edit profile", icon: <UserIcon className="h-4 w-4" /> },
-    { id: "privacy", label: "Account privacy", icon: <Lock className="h-4 w-4" /> },
-    { id: "blocked", label: "Blocked accounts", icon: <Ban className="h-4 w-4" /> },
-    { id: "security", label: "Two-factor auth", icon: <ShieldCheck className="h-4 w-4" /> },
-    { id: "sessions", label: "Password & devices", icon: <Smartphone className="h-4 w-4" /> },
-    { id: "audit", label: "Security activity", icon: <Activity className="h-4 w-4" /> },
+  const navSections: Array<{
+    heading: string;
+    items: Array<{ id: SettingsTab; label: string; icon: React.ReactNode }>;
+  }> = [
+    {
+      heading: "How you use GramOSS",
+      items: [
+        { id: "profile", label: "Edit profile", icon: <UserIcon className="h-5 w-5" /> },
+      ],
+    },
+    {
+      heading: "Who can see your content",
+      items: [
+        { id: "privacy", label: "Account privacy", icon: <Lock className="h-5 w-5" /> },
+        { id: "blocked", label: "Blocked", icon: <Ban className="h-5 w-5" /> },
+      ],
+    },
+    {
+      heading: "Security & login",
+      items: [
+        { id: "security", label: "Two-factor authentication", icon: <ShieldCheck className="h-5 w-5" /> },
+        { id: "sessions", label: "Password & devices", icon: <Smartphone className="h-5 w-5" /> },
+        { id: "audit", label: "Security activity", icon: <Activity className="h-5 w-5" /> },
+      ],
+    },
   ];
 
+  const q = navSearch.trim().toLowerCase();
+
   return (
-    <div className="mx-auto max-w-[935px] px-4 py-8">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-xl font-bold">Settings &amp; Security Center</h1>
-        <button
-          type="button"
-          onClick={toggleTheme}
-          className="ig-btn-secondary flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold"
-        >
-          {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
-        </button>
-      </div>
-
-      <div
-        className="flex flex-col overflow-hidden rounded-xl border md:flex-row"
-        style={{ borderColor: "var(--ig-border)" }}
+    <div className="flex min-h-screen flex-col md:flex-row">
+      {/* Left Settings Navigation (400px column, 332px inner, matching live Instagram) */}
+      <aside
+        className="w-full shrink-0 border-b px-4 py-6 md:w-[340px] lg:w-[400px] md:border-b-0 md:border-r md:px-8"
+        style={{ borderColor: "var(--ig-border-light)" }}
       >
-        {/* Left Nav */}
-        <aside
-          className="w-full border-b p-3 md:w-[240px] md:border-b-0 md:border-r"
-          style={{ borderColor: "var(--ig-border)" }}
-        >
-          <div className="flex gap-1 overflow-x-auto md:flex-col">
-            {navItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  setTab(item.id);
-                  setStatusMsg(null);
-                  setErrorMsg(null);
-                }}
-                className={`flex shrink-0 items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm transition-colors ${
-                  tab === item.id
-                    ? "font-semibold"
-                    : "font-medium hover:bg-[var(--ig-hover-surface)]"
-                }`}
-                style={{
-                  backgroundColor: tab === item.id ? "var(--ig-bg-surface)" : undefined,
-                }}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </button>
-            ))}
+        <div className="mx-auto max-w-[332px] space-y-5">
+          <div className="flex items-center justify-between">
+            <h1 className="text-[20px] font-bold leading-[25px]">Settings</h1>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label="Toggle theme"
+              className="ig-btn-secondary flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-xs font-semibold"
+            >
+              {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+              <span>{theme === "dark" ? "Light" : "Dark"}</span>
+            </button>
           </div>
-        </aside>
 
-        {/* Right Panel */}
-        <div className="flex-1 p-6">
+          {/* 38px Pill Search */}
+          <div
+            className="flex h-[38px] items-center gap-2 rounded-[25px] px-4"
+            style={{ backgroundColor: "var(--ig-bg-secondary)" }}
+          >
+            <Search className="h-4 w-4 shrink-0 text-[var(--ig-text-secondary)]" />
+            <input
+              type="text"
+              value={navSearch}
+              onChange={(e) => setNavSearch(e.target.value)}
+              placeholder="Search settings"
+              className="w-full bg-transparent text-[14px] leading-[18px] focus:outline-none"
+            />
+          </div>
+
+          {/* Accounts / Security Center Card */}
+          <div
+            className="rounded-2xl border p-4"
+            style={{
+              backgroundColor: "var(--ig-bg-primary)",
+              borderColor: "var(--ig-border-light)",
+              boxShadow: "0 2px 10px rgba(0,0,0,0.04)",
+            }}
+          >
+            <div className="text-[12px] font-semibold leading-[16px] text-[var(--ig-text-secondary)]">
+              Your account
+            </div>
+            <div className="mt-1 text-[14px] font-semibold leading-[18px]">
+              GramOSS Security Center
+            </div>
+            <p className="mt-1 text-[12px] leading-[16px] text-[var(--ig-text-secondary)]">
+              Manage profile visibility, TOTP 2FA, sessions, and audit activity.
+            </p>
+          </div>
+
+          {/* Grouped Sections */}
+          <nav className="space-y-4">
+            {navSections.map((section) => {
+              const items = q
+                ? section.items.filter((i) => i.label.toLowerCase().includes(q))
+                : section.items;
+              if (items.length === 0) return null;
+              return (
+                <div key={section.heading}>
+                  <div className="mb-1.5 px-3 text-[12px] font-semibold leading-[16px] text-[var(--ig-text-secondary)]">
+                    {section.heading}
+                  </div>
+                  <div className="space-y-0.5">
+                    {items.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setTab(item.id);
+                          setStatusMsg(null);
+                          setErrorMsg(null);
+                        }}
+                        className="flex h-[48px] w-full items-center gap-3 rounded-[8px] px-3 text-left text-[14px] font-normal leading-[18px] transition-colors hover:bg-[var(--ig-hover-surface)]"
+                        style={{
+                          backgroundColor:
+                            tab === item.id ? "var(--ig-bg-secondary)" : undefined,
+                        }}
+                      >
+                        {item.icon}
+                        <span>{item.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </nav>
+        </div>
+      </aside>
+
+      {/* Right Settings Column (max-w-706px, 610px controls matching Instagram) */}
+      <div className="flex-1 px-4 py-9 md:px-10">
+        <div className="mx-auto max-w-[610px]">
           {statusMsg && (
-            <div className="mb-4 rounded-lg bg-[#0095F6]/15 px-4 py-2.5 text-sm text-[#0095F6]">
+            <div
+              className="mb-5 rounded-[12px] px-4 py-3 text-[14px] leading-[18px]"
+              style={{
+                backgroundColor: "rgba(74, 93, 249, 0.12)",
+                color: "var(--ig-accent-blue)",
+              }}
+            >
               {statusMsg}
             </div>
           )}
           {errorMsg && (
-            <div className="mb-4 rounded-lg bg-[#ED4956]/15 px-4 py-2.5 text-sm text-[#ED4956]">
+            <div className="mb-5 rounded-[12px] bg-[#ED4956]/15 px-4 py-3 text-[14px] leading-[18px] text-[#ED4956]">
               {errorMsg}
             </div>
           )}
 
           {tab === "profile" && (
-            <form onSubmit={saveProfile} className="max-w-lg space-y-5">
-              {/* Instagram Profile Photo Banner */}
+            <form onSubmit={saveProfile} className="space-y-6">
+              <h2 className="text-[20px] font-bold leading-[25px]">Edit profile</h2>
+
+              {/* 610x88px Avatar Banner Card (20px radius, #f3f5f7) */}
               <div
-                className="flex flex-wrap items-center justify-between gap-4 rounded-2xl p-4"
-                style={{ backgroundColor: "var(--ig-bg-surface)" }}
+                className="flex min-h-[88px] flex-wrap items-center justify-between gap-4 rounded-[20px] p-4"
+                style={{ backgroundColor: "var(--ig-bg-secondary)" }}
               >
-                <div className="flex items-center gap-3.5">
+                <div className="flex items-center gap-4">
                   <StoryRingAvatar
                     src={user.avatarUrl}
                     username={user.username}
                     size={56}
                   />
-                  <div className="leading-tight">
-                    <div className="text-sm font-bold">{user.username}</div>
-                    <div className="text-xs text-[var(--ig-text-secondary)]">
+                  <div className="leading-[18px]">
+                    <div className="text-[16px] font-bold leading-[20px]">
+                      {user.username}
+                    </div>
+                    <div className="text-[14px] leading-[18px] text-[var(--ig-text-secondary)]">
                       {user.displayName}
                     </div>
                   </div>
@@ -368,12 +478,12 @@ function SettingsContent() {
                     <button
                       type="button"
                       onClick={removeAvatar}
-                      className="rounded-lg px-3 py-1.5 text-xs font-semibold text-[#ED4956] hover:bg-[var(--ig-hover-surface)]"
+                      className="rounded-[8px] px-3 py-1.5 text-[14px] font-semibold leading-[18px] text-[#ED4956] hover:bg-[var(--ig-hover-surface)]"
                     >
                       Remove
                     </button>
                   )}
-                  <label className="cursor-pointer rounded-lg bg-[#0095F6] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1877F2]">
+                  <label className="ig-btn-primary inline-flex h-[32px] cursor-pointer items-center rounded-[8px] px-4 text-[14px] font-semibold leading-[18px]">
                     {uploadingAvatar ? "Uploading..." : "Change photo"}
                     <input
                       type="file"
@@ -386,43 +496,54 @@ function SettingsContent() {
               </div>
 
               <div>
-                <label className="mb-1.5 block text-sm font-semibold">Full Name</label>
+                <label className="mb-2 block text-[16px] font-bold leading-[20px]">
+                  Full Name
+                </label>
                 <input
                   type="text"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  className="w-full rounded-xl border bg-transparent px-3.5 py-2.5 text-sm focus:outline-none"
-                  style={{ borderColor: "var(--ig-border)" }}
+                  className="h-[54px] w-full rounded-[12px] border bg-transparent px-4 text-[16px] leading-[20px] focus:outline-none"
+                  style={{ borderColor: "var(--ig-border-light)" }}
                 />
               </div>
+
               <div>
-                <label className="mb-1.5 block text-sm font-semibold">Website</label>
+                <label className="mb-2 block text-[16px] font-bold leading-[20px]">
+                  Website
+                </label>
                 <input
                   type="url"
                   value={website}
                   onChange={(e) => setWebsite(e.target.value)}
                   placeholder="https://example.com"
-                  className="w-full rounded-xl border bg-transparent px-3.5 py-2.5 text-sm focus:outline-none"
-                  style={{ borderColor: "var(--ig-border)" }}
+                  className="h-[54px] w-full rounded-[12px] border bg-transparent px-4 text-[16px] leading-[20px] focus:outline-none"
+                  style={{ borderColor: "var(--ig-border-light)" }}
                 />
               </div>
+
               <div>
-                <label className="mb-1.5 block text-sm font-semibold">Bio</label>
-                <textarea
-                  rows={3}
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                  maxLength={150}
-                  className="w-full rounded-xl border bg-transparent px-3.5 py-2.5 text-sm focus:outline-none"
-                  style={{ borderColor: "var(--ig-border)" }}
-                />
-                <div className="mt-1 text-right text-xs text-[var(--ig-text-secondary)]">
-                  {bio.length}/150
+                <label className="mb-2 block text-[16px] font-bold leading-[20px]">
+                  Bio
+                </label>
+                <div className="relative">
+                  <textarea
+                    rows={3}
+                    value={bio}
+                    onChange={(e) => setBio(e.target.value)}
+                    maxLength={150}
+                    className="min-h-[108px] w-full resize-none rounded-[12px] border bg-transparent px-4 pb-4 pt-7 text-[16px] leading-[20px] tracking-[-0.02em] focus:outline-none"
+                    style={{ borderColor: "var(--ig-border-light)" }}
+                  />
+                  <span className="pointer-events-none absolute right-[17px] top-[11px] text-[12px] leading-[16px] text-[var(--ig-text-secondary)]">
+                    {bio.length} / 150
+                  </span>
                 </div>
               </div>
+
               <button
                 type="submit"
-                className="rounded-lg bg-[#0095F6] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#1877F2]"
+                className="ig-btn-primary flex h-[44px] w-full items-center justify-center rounded-[12px] px-5 text-[14px] font-semibold leading-[18px]"
               >
                 Submit
               </button>
@@ -430,40 +551,34 @@ function SettingsContent() {
           )}
 
           {tab === "privacy" && (
-            <form onSubmit={saveProfile} className="max-w-lg space-y-6">
+            <form onSubmit={saveProfile} className="space-y-6">
+              <h2 className="text-[20px] font-bold leading-[25px]">Account privacy</h2>
+
               <div
-                className="flex items-start justify-between gap-4 rounded-xl border p-4"
-                style={{ borderColor: "var(--ig-border)" }}
+                className="flex items-start justify-between gap-4 rounded-[12px] border p-4"
+                style={{ borderColor: "var(--ig-border-light)" }}
               >
                 <div>
-                  <div className="text-sm font-semibold">Private account</div>
-                  <p className="mt-1 text-xs text-[var(--ig-text-secondary)]">
+                  <div className="text-[16px] font-semibold leading-[20px]">
+                    Private account
+                  </div>
+                  <p className="mt-1 text-[14px] leading-[18px] text-[var(--ig-text-secondary)]">
                     When your account is private, only followers you approve can see your
                     photos, reels, and stories.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={isPrivate}
-                  onClick={() => setIsPrivate((v) => !v)}
-                  className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors ${
-                    isPrivate ? "bg-[#0095F6]" : "bg-[var(--ig-bg-surface)]"
-                  }`}
-                >
-                  <span
-                    className={`block h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                      isPrivate ? "translate-x-5.5" : "translate-x-0.5"
-                    }`}
-                  />
-                </button>
+                <IgSwitch
+                  checked={isPrivate}
+                  onChange={() => setIsPrivate((v) => !v)}
+                  ariaLabel="Private account"
+                />
               </div>
 
               <div>
-                <label className="mb-1.5 block text-sm font-semibold">
+                <label className="mb-1.5 block text-[16px] font-bold leading-[20px]">
                   Hidden Words (comma-separated)
                 </label>
-                <p className="mb-2 text-xs text-[var(--ig-text-secondary)]">
+                <p className="mb-2 text-[14px] leading-[18px] text-[var(--ig-text-secondary)]">
                   Comments containing these words will be automatically blocked on your posts.
                 </p>
                 <input
@@ -471,14 +586,14 @@ function SettingsContent() {
                   value={hiddenWordsText}
                   onChange={(e) => setHiddenWordsText(e.target.value)}
                   placeholder="spam, scam, ..."
-                  className="w-full rounded-xl border bg-transparent px-3.5 py-2.5 text-sm focus:outline-none"
-                  style={{ borderColor: "var(--ig-border)" }}
+                  className="h-[54px] w-full rounded-[12px] border bg-transparent px-4 text-[16px] leading-[20px] focus:outline-none"
+                  style={{ borderColor: "var(--ig-border-light)" }}
                 />
               </div>
 
               <button
                 type="submit"
-                className="rounded-lg bg-[#0095F6] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#1877F2]"
+                className="ig-btn-primary flex h-[44px] w-full items-center justify-center rounded-[12px] px-5 text-[14px] font-semibold leading-[18px]"
               >
                 Save privacy settings
               </button>
@@ -486,10 +601,10 @@ function SettingsContent() {
           )}
 
           {tab === "blocked" && (
-            <div className="max-w-lg space-y-4">
-              <h2 className="text-base font-semibold">Blocked Accounts</h2>
+            <div className="space-y-4">
+              <h2 className="text-[20px] font-bold leading-[25px]">Blocked accounts</h2>
               {blockedUsers.length === 0 ? (
-                <p className="text-sm text-[var(--ig-text-secondary)]">
+                <p className="text-[14px] leading-[18px] text-[var(--ig-text-secondary)]">
                   You haven&apos;t blocked anyone.
                 </p>
               ) : (
@@ -497,18 +612,18 @@ function SettingsContent() {
                   {blockedUsers.map((b) => (
                     <div
                       key={b.id}
-                      className="flex items-center justify-between rounded-xl border p-3"
-                      style={{ borderColor: "var(--ig-border)" }}
+                      className="flex items-center justify-between rounded-[12px] border p-3.5"
+                      style={{ borderColor: "var(--ig-border-light)" }}
                     >
                       <Link href={`/${b.username}`} className="flex items-center gap-3">
                         <StoryRingAvatar
                           src={b.avatarUrl}
                           username={b.username}
-                          size={40}
+                          size={44}
                         />
-                        <div className="leading-tight">
-                          <div className="text-sm font-semibold">{b.username}</div>
-                          <div className="text-xs text-[var(--ig-text-secondary)]">
+                        <div className="leading-[18px]">
+                          <div className="text-[14px] font-semibold">{b.username}</div>
+                          <div className="text-[12px] text-[var(--ig-text-secondary)]">
                             {b.displayName}
                           </div>
                         </div>
@@ -516,7 +631,7 @@ function SettingsContent() {
                       <button
                         type="button"
                         onClick={() => void unblockUser(b.username)}
-                        className="ig-btn-secondary rounded-lg px-3.5 py-1.5 text-xs font-semibold"
+                        className="ig-btn-secondary h-[32px] rounded-[8px] px-4 text-[14px] font-semibold leading-[18px]"
                       >
                         Unblock
                       </button>
@@ -528,29 +643,32 @@ function SettingsContent() {
           )}
 
           {tab === "security" && (
-            <div className="max-w-lg space-y-6">
-              <div className="flex items-center gap-2 text-base font-semibold">
-                <KeyRound className="h-5 w-5 text-[#0095F6]" />
+            <div className="space-y-6">
+              <h2 className="text-[20px] font-bold leading-[25px]">
+                Two-factor authentication
+              </h2>
+
+              <div className="flex items-center gap-2 text-[16px] font-semibold leading-[20px]">
+                <KeyRound className="h-5 w-5" style={{ color: "var(--ig-accent-blue)" }} />
                 <span>
-                  Two-Factor Authentication:{" "}
-                  {user.twoFactorEnabled ? "Enabled" : "Disabled"}
+                  Status: {user.twoFactorEnabled ? "Enabled" : "Disabled"}
                 </span>
               </div>
 
               {backupCodes.length > 0 && (
                 <div
-                  className="rounded-xl border p-4"
-                  style={{ borderColor: "var(--ig-border)" }}
+                  className="rounded-[12px] border p-4"
+                  style={{ borderColor: "var(--ig-border-light)" }}
                 >
-                  <p className="mb-2 text-sm font-semibold">
+                  <p className="mb-2 text-[14px] font-semibold leading-[18px]">
                     Save your single-use recovery backup codes:
                   </p>
                   <div className="grid grid-cols-2 gap-2 font-mono text-xs">
                     {backupCodes.map((code) => (
                       <div
                         key={code}
-                        className="rounded px-2.5 py-1.5"
-                        style={{ backgroundColor: "var(--ig-bg-surface)" }}
+                        className="rounded-[8px] px-2.5 py-1.5"
+                        style={{ backgroundColor: "var(--ig-bg-secondary)" }}
                       >
                         {code}
                       </div>
@@ -564,23 +682,23 @@ function SettingsContent() {
                   <button
                     type="button"
                     onClick={start2FASetup}
-                    className="rounded-lg bg-[#0095F6] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1877F2]"
+                    className="ig-btn-primary flex h-[44px] w-full items-center justify-center rounded-[12px] px-5 text-[14px] font-semibold leading-[18px]"
                   >
                     Enable Authenticator App (TOTP)
                   </button>
                 ) : (
                   <form onSubmit={verify2FASetup} className="space-y-4">
                     <div
-                      className="rounded-xl border p-4 text-xs"
-                      style={{ borderColor: "var(--ig-border)" }}
+                      className="rounded-[12px] border p-4 text-xs"
+                      style={{ borderColor: "var(--ig-border-light)" }}
                     >
                       <p className="mb-2 font-semibold">
                         Add this secret key to your authenticator app (1Password, Google
                         Authenticator, Authy):
                       </p>
                       <code
-                        className="block break-all rounded p-2.5 font-mono text-sm"
-                        style={{ backgroundColor: "var(--ig-bg-surface)" }}
+                        className="block break-all rounded-[8px] p-2.5 font-mono text-sm"
+                        style={{ backgroundColor: "var(--ig-bg-secondary)" }}
                       >
                         {totpSecret}
                       </code>
@@ -595,12 +713,12 @@ function SettingsContent() {
                       value={totpCode}
                       onChange={(e) => setTotpCode(e.target.value)}
                       placeholder="Enter 6-digit code"
-                      className="w-full rounded-xl border bg-transparent px-3.5 py-2.5 text-sm"
-                      style={{ borderColor: "var(--ig-border)" }}
+                      className="h-[54px] w-full rounded-[12px] border bg-transparent px-4 text-[16px] leading-[20px]"
+                      style={{ borderColor: "var(--ig-border-light)" }}
                     />
                     <button
                       type="submit"
-                      className="rounded-lg bg-[#0095F6] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1877F2]"
+                      className="ig-btn-primary flex h-[44px] w-full items-center justify-center rounded-[12px] px-5 text-[14px] font-semibold leading-[18px]"
                     >
                       Verify &amp; Activate
                     </button>
@@ -608,7 +726,7 @@ function SettingsContent() {
                 )
               ) : (
                 <form onSubmit={disable2FA} className="space-y-3">
-                  <p className="text-xs text-[var(--ig-text-secondary)]">
+                  <p className="text-[14px] leading-[18px] text-[var(--ig-text-secondary)]">
                     Enter your password to disable 2FA on this account.
                   </p>
                   <input
@@ -616,12 +734,12 @@ function SettingsContent() {
                     value={disablePw}
                     onChange={(e) => setDisablePw(e.target.value)}
                     placeholder="Current password"
-                    className="w-full rounded-xl border bg-transparent px-3.5 py-2.5 text-sm"
-                    style={{ borderColor: "var(--ig-border)" }}
+                    className="h-[54px] w-full rounded-[12px] border bg-transparent px-4 text-[16px] leading-[20px]"
+                    style={{ borderColor: "var(--ig-border-light)" }}
                   />
                   <button
                     type="submit"
-                    className="rounded-lg bg-[#ED4956] px-5 py-2.5 text-sm font-semibold text-white"
+                    className="flex h-[44px] w-full items-center justify-center rounded-[12px] bg-[#ED4956] px-5 text-[14px] font-semibold leading-[18px] text-white"
                   >
                     Disable 2FA
                   </button>
@@ -632,27 +750,29 @@ function SettingsContent() {
 
           {tab === "sessions" && (
             <div className="space-y-8">
-              <form onSubmit={changePassword} className="max-w-md space-y-3">
-                <h2 className="text-base font-semibold">Change Password</h2>
+              <form onSubmit={changePassword} className="space-y-3">
+                <h2 className="text-[20px] font-bold leading-[25px]">
+                  Password &amp; devices
+                </h2>
                 <input
                   type="password"
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   placeholder="Current password"
-                  className="w-full rounded-xl border bg-transparent px-3.5 py-2.5 text-sm"
-                  style={{ borderColor: "var(--ig-border)" }}
+                  className="h-[54px] w-full rounded-[12px] border bg-transparent px-4 text-[16px] leading-[20px]"
+                  style={{ borderColor: "var(--ig-border-light)" }}
                 />
                 <input
                   type="password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="New strong password (8+ chars, upper, lower, digit)"
-                  className="w-full rounded-xl border bg-transparent px-3.5 py-2.5 text-sm"
-                  style={{ borderColor: "var(--ig-border)" }}
+                  className="h-[54px] w-full rounded-[12px] border bg-transparent px-4 text-[16px] leading-[20px]"
+                  style={{ borderColor: "var(--ig-border-light)" }}
                 />
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#0095F6] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1877F2]"
+                  className="ig-btn-primary flex h-[44px] w-full items-center justify-center rounded-[12px] px-5 text-[14px] font-semibold leading-[18px]"
                 >
                   Change Password
                 </button>
@@ -660,7 +780,9 @@ function SettingsContent() {
 
               <div>
                 <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-base font-semibold">Where you&apos;re logged in</h2>
+                  <h3 className="text-[16px] font-bold leading-[20px]">
+                    Where you&apos;re logged in
+                  </h3>
                   <button
                     type="button"
                     onClick={() => revokeSession(undefined, true)}
@@ -673,8 +795,8 @@ function SettingsContent() {
                   {sessions.map((s) => (
                     <div
                       key={s.id}
-                      className="flex items-center justify-between rounded-xl border p-3.5 text-sm"
-                      style={{ borderColor: "var(--ig-border)" }}
+                      className="flex items-center justify-between rounded-[12px] border p-3.5 text-sm"
+                      style={{ borderColor: "var(--ig-border-light)" }}
                     >
                       <div>
                         <div className="font-semibold">
@@ -706,13 +828,15 @@ function SettingsContent() {
 
           {tab === "audit" && (
             <div>
-              <h2 className="mb-3 text-base font-semibold">Security Audit Log</h2>
+              <h2 className="mb-4 text-[20px] font-bold leading-[25px]">
+                Security activity
+              </h2>
               <div className="space-y-2">
                 {auditLogs.map((log) => (
                   <div
                     key={log.id}
-                    className="flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs"
-                    style={{ borderColor: "var(--ig-border)" }}
+                    className="flex items-center justify-between rounded-[12px] border px-4 py-3 text-xs"
+                    style={{ borderColor: "var(--ig-border-light)" }}
                   >
                     <div>
                       <span className="font-mono font-semibold">{log.action}</span>

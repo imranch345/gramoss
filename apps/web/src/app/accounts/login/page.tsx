@@ -136,7 +136,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="mt-2 w-full rounded-lg bg-[#0095F6] py-2 text-sm font-semibold text-white hover:bg-[#1877F2] disabled:opacity-50"
+                className="ig-btn-primary mt-2 w-full rounded-lg py-2 text-sm font-semibold disabled:opacity-50"
               >
                 {loading ? "Logging in..." : needs2FA ? "Confirm" : "Log in"}
               </button>

@@ -15,6 +15,7 @@ import {
   MessageCircle,
   MoreHorizontal,
   Plus,
+  Repeat2,
   Settings,
   UserSquare2,
   X,
@@ -30,6 +31,8 @@ import { useApp } from "@/components/providers/AppProvider";
 import { StoryRingAvatar } from "@/components/feed/StoryRingAvatar";
 import { VerifiedBadge } from "@/components/icons/InstagramIcons";
 
+type ProfileTab = "posts" | "reels" | "saved" | "reposts" | "tagged";
+
 export default function ProfilePage() {
   const params = useParams<{ username: string }>();
   const searchParams = useSearchParams();
@@ -43,29 +46,26 @@ export default function ProfilePage() {
   } = useApp();
 
   const username = params.username;
-  const initialTab = searchParams.get("tab") === "saved" ? "saved" : "posts";
+  const initialTab: ProfileTab =
+    searchParams.get("tab") === "saved" ? "saved" : "posts";
 
   const [profile, setProfile] = useState<ProfileDetail | null>(null);
   const [posts, setPosts] = useState<PostDTO[]>([]);
   const [savedPosts, setSavedPosts] = useState<PostDTO[]>([]);
   const [storyGroup, setStoryGroup] = useState<StoryGroupDTO | null>(null);
-  const [tab, setTab] = useState<"posts" | "reels" | "saved" | "tagged">(initialTab);
+  const [tab, setTab] = useState<ProfileTab>(initialTab);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
-  // Connections modal (followers / following)
   const [connectionsModal, setConnectionsModal] = useState<"followers" | "following" | null>(
     null
   );
   const [connectionsList, setConnectionsList] = useState<UserSummary[]>([]);
   const [connectionsLoading, setConnectionsLoading] = useState(false);
 
-  // Profile Note bubble state (local quick status)
   const [noteText, setNoteText] = useState("");
   const [noteModalOpen, setNoteModalOpen] = useState(false);
   const [noteDraft, setNoteDraft] = useState("");
-
-  // More actions menu on other profiles
   const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => {
@@ -205,8 +205,8 @@ export default function ProfilePage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-[935px] px-4 py-8">
-        <div className="h-44 animate-pulse rounded-xl bg-[var(--ig-bg-surface)]" />
+      <div className="mx-auto max-w-[820px] px-4 py-9">
+        <div className="mx-auto h-44 max-w-[680px] animate-pulse rounded-xl bg-[var(--ig-bg-surface)]" />
       </div>
     );
   }
@@ -220,7 +220,8 @@ export default function ProfilePage() {
         </p>
         <Link
           href="/"
-          className="mt-5 inline-block text-sm font-semibold text-[#0095F6]"
+          className="mt-5 inline-block text-sm font-semibold"
+          style={{ color: "var(--ig-accent-blue)" }}
         >
           Go back to {process.env.NEXT_PUBLIC_APP_NAME || "GramOSS"}
         </Link>
@@ -233,7 +234,7 @@ export default function ProfilePage() {
       ? posts.filter((p) => p.isReel)
       : tab === "saved"
         ? savedPosts
-        : tab === "tagged"
+        : tab === "reposts" || tab === "tagged"
           ? []
           : posts;
 
@@ -243,10 +244,10 @@ export default function ProfilePage() {
   const hasActiveStory = Boolean(storyGroup && storyGroup.stories.length > 0);
 
   return (
-    <div className="mx-auto max-w-[935px] px-4 py-6 md:px-6 md:py-9">
-      {/* Header matching modern Instagram Web layout */}
-      <header className="mx-auto mb-6 max-w-[700px]">
-        <div className="flex items-start gap-6 md:gap-12">
+    <div className="mx-auto max-w-[820px] px-4 py-6 md:px-0 md:py-9">
+      {/* Header matching live Instagram 680px profile header */}
+      <header className="mx-auto mb-5 max-w-[680px]">
+        <div className="flex items-start gap-6 md:gap-11">
           {/* Avatar + Note Bubble */}
           <div className="relative flex shrink-0 justify-center pt-2">
             {profile.isOwnProfile && (
@@ -256,11 +257,12 @@ export default function ProfilePage() {
                   setNoteDraft(noteText);
                   setNoteModalOpen(true);
                 }}
-                className="absolute -top-2 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-2xl border px-2.5 py-1 text-[11px] font-normal shadow-sm transition-transform hover:scale-105"
+                className="absolute -top-2 left-1/2 z-10 h-[31px] -translate-x-1/2 whitespace-nowrap rounded-2xl px-3 text-[14px] leading-[18px] transition-transform hover:scale-105"
                 style={{
                   backgroundColor: "var(--ig-bg-elevated)",
-                  borderColor: "var(--ig-border)",
                   color: noteText ? "var(--ig-text-primary)" : "var(--ig-text-secondary)",
+                  boxShadow: "0 4px 12px rgba(0, 0, 0, 0.12)",
+                  border: "1px solid var(--ig-border-light)",
                 }}
               >
                 {noteText || "Note..."}
@@ -296,45 +298,47 @@ export default function ProfilePage() {
           </div>
 
           {/* Right Info Column */}
-          <div className="min-w-0 flex-1 space-y-2.5">
-            {/* Row 1: Username + Verified + Settings / More */}
-            <div className="flex items-center gap-2.5">
-              <h1 className="truncate text-[20px] font-bold tracking-tight">
+          <div className="min-w-0 flex-1 space-y-2">
+            {/* Row 1: 24px/30px Bold Username + Verified + 40x40 Gear/More */}
+            <div className="flex items-center gap-2">
+              <h1 className="truncate text-[24px] font-bold leading-[30px] tracking-normal">
                 {profile.username}
               </h1>
-              {profile.isVerified && <VerifiedBadge className="h-[18px] w-[18px] shrink-0" />}
+              {profile.isVerified && (
+                <VerifiedBadge className="h-[18px] w-[18px] shrink-0" />
+              )}
               {profile.isOwnProfile ? (
                 <Link
                   href="/accounts/edit"
                   aria-label="Settings"
-                  className="rounded-full p-1 hover:bg-[var(--ig-hover-surface)]"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full p-2 hover:bg-[var(--ig-hover-surface)]"
                 >
-                  <Settings className="h-5 w-5" />
+                  <Settings className="h-6 w-6" />
                 </Link>
               ) : (
                 <button
                   type="button"
                   onClick={() => setMoreOpen(true)}
                   aria-label="Profile options"
-                  className="rounded-full p-1 hover:bg-[var(--ig-hover-surface)]"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full p-2 hover:bg-[var(--ig-hover-surface)]"
                 >
-                  <MoreHorizontal className="h-5 w-5" />
+                  <MoreHorizontal className="h-6 w-6" />
                 </button>
               )}
             </div>
 
             {/* Row 2: Display Name */}
             {profile.displayName && (
-              <div className="text-sm font-semibold">{profile.displayName}</div>
+              <div className="text-[14px] font-semibold leading-[18px]">
+                {profile.displayName}
+              </div>
             )}
 
             {/* Row 3: Stats */}
-            <div className="flex flex-wrap items-center gap-6 pt-0.5 text-sm">
+            <div className="flex flex-wrap items-center gap-6 pt-0.5 text-[14px] leading-[18px]">
               <div>
                 <span className="font-semibold">{profile.postsCount}</span>{" "}
-                <span className="text-[var(--ig-text-secondary)]">
-                  {profile.postsCount === 1 ? "post" : "posts"}
-                </span>
+                <span>{profile.postsCount === 1 ? "post" : "posts"}</span>
               </div>
               <button
                 type="button"
@@ -344,7 +348,7 @@ export default function ProfilePage() {
                 <span className="font-semibold">
                   {formatCompactCount(profile.followersCount)}
                 </span>{" "}
-                <span className="text-[var(--ig-text-secondary)]">followers</span>
+                <span>followers</span>
               </button>
               <button
                 type="button"
@@ -354,13 +358,13 @@ export default function ProfilePage() {
                 <span className="font-semibold">
                   {formatCompactCount(profile.followingCount)}
                 </span>{" "}
-                <span className="text-[var(--ig-text-secondary)]">following</span>
+                <span>following</span>
               </button>
             </div>
 
             {/* Row 4: Bio & Website */}
             {(profile.bio || profile.website) && (
-              <div className="space-y-1 pt-1 text-sm leading-[19px]">
+              <div className="space-y-1 pt-1 text-[14px] leading-[18px]">
                 {profile.bio && (
                   <p className="whitespace-pre-line">{profile.bio}</p>
                 )}
@@ -372,7 +376,7 @@ export default function ProfilePage() {
                     className="inline-flex items-center gap-1.5 font-semibold hover:underline"
                     style={{ color: "var(--ig-text-link)" }}
                   >
-                    <Link2 className="h-3.5 w-3.5 shrink-0" />
+                    <Link2 className="h-4 w-4 shrink-0" />
                     <span className="truncate">
                       {profile.website.replace(/^https?:\/\//, "")}
                     </span>
@@ -383,19 +387,19 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* Full-Width 2-Button Action Bar */}
+        {/* Full-Width 44px / 12px-radius Action Buttons */}
         <div className="mt-6 grid grid-cols-2 gap-2.5">
           {profile.isOwnProfile ? (
             <>
               <Link
                 href="/accounts/edit"
-                className="ig-btn-secondary flex h-10 items-center justify-center rounded-lg text-sm font-semibold"
+                className="ig-btn-secondary flex h-[44px] items-center justify-center rounded-[12px] px-5 text-[14px] font-semibold leading-[18px]"
               >
                 Edit profile
               </Link>
               <Link
                 href="/accounts/edit?tab=security"
-                className="ig-btn-secondary flex h-10 items-center justify-center rounded-lg text-sm font-semibold"
+                className="ig-btn-secondary flex h-[44px] items-center justify-center rounded-[12px] px-5 text-[14px] font-semibold leading-[18px]"
               >
                 Security center
               </Link>
@@ -405,10 +409,10 @@ export default function ProfilePage() {
               <button
                 type="button"
                 onClick={handleFollow}
-                className={`flex h-10 items-center justify-center rounded-lg text-sm font-semibold ${
+                className={`flex h-[44px] items-center justify-center rounded-[12px] px-5 text-[14px] font-semibold leading-[18px] ${
                   profile.isFollowing || profile.followStatus === "PENDING"
                     ? "ig-btn-secondary"
-                    : "bg-[#0095F6] text-white hover:bg-[#1877F2]"
+                    : "ig-btn-primary"
                 }`}
               >
                 {profile.isFollowing
@@ -420,7 +424,7 @@ export default function ProfilePage() {
               <button
                 type="button"
                 onClick={handleMessage}
-                className="ig-btn-secondary flex h-10 items-center justify-center rounded-lg text-sm font-semibold"
+                className="ig-btn-secondary flex h-[44px] items-center justify-center rounded-[12px] px-5 text-[14px] font-semibold leading-[18px]"
               >
                 Message
               </button>
@@ -434,7 +438,7 @@ export default function ProfilePage() {
             <button
               type="button"
               onClick={() => openCreateModal("STORY")}
-              className="flex flex-col items-center gap-1.5 group"
+              className="group flex w-[85px] flex-col items-center gap-1.5"
             >
               <div
                 className="flex h-[77px] w-[77px] items-center justify-center rounded-full border p-1 transition-colors"
@@ -447,43 +451,41 @@ export default function ProfilePage() {
                   <Plus className="h-8 w-8 stroke-[1.5] text-[var(--ig-text-secondary)]" />
                 </div>
               </div>
-              <span className="text-xs font-semibold">New</span>
+              <span className="text-[12px] font-semibold leading-4">New</span>
             </button>
           </div>
         )}
       </header>
 
-      {/* Profile Content Tabs */}
+      {/* Modern Icon-Only Profile Tabs (64x44px, 24px icons, 2px bottom active indicator) */}
       <div
-        className="flex justify-center gap-14 border-t text-xs font-semibold tracking-widest uppercase"
-        style={{ borderColor: "var(--ig-border)" }}
+        className="flex justify-center gap-8 border-b sm:gap-12"
+        style={{ borderColor: "var(--ig-border-light)" }}
       >
         <button
           type="button"
           onClick={() => setTab("posts")}
           aria-label="Posts"
-          className={`flex items-center gap-1.5 border-t py-3.5 -mt-[1px] ${
+          className={`flex h-[44px] w-[64px] items-center justify-center border-b-2 -mb-[1px] transition-colors ${
             tab === "posts"
               ? "border-[var(--ig-text-primary)] text-[var(--ig-text-primary)]"
               : "border-transparent text-[var(--ig-text-secondary)] hover:text-[var(--ig-text-primary)]"
           }`}
         >
-          <Grid className="h-4 w-4" />
-          <span className="hidden sm:inline">Posts</span>
+          <Grid className="h-6 w-6" />
         </button>
 
         <button
           type="button"
           onClick={() => setTab("reels")}
           aria-label="Reels"
-          className={`flex items-center gap-1.5 border-t py-3.5 -mt-[1px] ${
+          className={`flex h-[44px] w-[64px] items-center justify-center border-b-2 -mb-[1px] transition-colors ${
             tab === "reels"
               ? "border-[var(--ig-text-primary)] text-[var(--ig-text-primary)]"
               : "border-transparent text-[var(--ig-text-secondary)] hover:text-[var(--ig-text-primary)]"
           }`}
         >
-          <Film className="h-4 w-4" />
-          <span className="hidden sm:inline">Reels</span>
+          <Film className="h-6 w-6" />
         </button>
 
         {profile.isOwnProfile && (
@@ -491,29 +493,40 @@ export default function ProfilePage() {
             type="button"
             onClick={() => setTab("saved")}
             aria-label="Saved"
-            className={`flex items-center gap-1.5 border-t py-3.5 -mt-[1px] ${
+            className={`flex h-[44px] w-[64px] items-center justify-center border-b-2 -mb-[1px] transition-colors ${
               tab === "saved"
                 ? "border-[var(--ig-text-primary)] text-[var(--ig-text-primary)]"
                 : "border-transparent text-[var(--ig-text-secondary)] hover:text-[var(--ig-text-primary)]"
             }`}
           >
-            <Bookmark className="h-4 w-4" />
-            <span className="hidden sm:inline">Saved</span>
+            <Bookmark className="h-6 w-6" />
           </button>
         )}
 
         <button
           type="button"
+          onClick={() => setTab("reposts")}
+          aria-label="Reposts"
+          className={`flex h-[44px] w-[64px] items-center justify-center border-b-2 -mb-[1px] transition-colors ${
+            tab === "reposts"
+              ? "border-[var(--ig-text-primary)] text-[var(--ig-text-primary)]"
+              : "border-transparent text-[var(--ig-text-secondary)] hover:text-[var(--ig-text-primary)]"
+          }`}
+        >
+          <Repeat2 className="h-6 w-6" />
+        </button>
+
+        <button
+          type="button"
           onClick={() => setTab("tagged")}
           aria-label="Tagged"
-          className={`flex items-center gap-1.5 border-t py-3.5 -mt-[1px] ${
+          className={`flex h-[44px] w-[64px] items-center justify-center border-b-2 -mb-[1px] transition-colors ${
             tab === "tagged"
               ? "border-[var(--ig-text-primary)] text-[var(--ig-text-primary)]"
               : "border-transparent text-[var(--ig-text-secondary)] hover:text-[var(--ig-text-primary)]"
           }`}
         >
-          <UserSquare2 className="h-4 w-4" />
-          <span className="hidden sm:inline">Tagged</span>
+          <UserSquare2 className="h-6 w-6" />
         </button>
       </div>
 
@@ -550,7 +563,8 @@ export default function ProfilePage() {
             <button
               type="button"
               onClick={() => openCreateModal("POST")}
-              className="mt-4 text-sm font-semibold text-[#0095F6] hover:text-[#1877F2]"
+              className="mt-4 text-sm font-semibold hover:opacity-75"
+              style={{ color: "var(--ig-accent-blue)" }}
             >
               Share your first photo
             </button>
@@ -561,7 +575,7 @@ export default function ProfilePage() {
           </div>
         )
       ) : (
-        <div className="grid grid-cols-3 gap-1">
+        <div className="mt-0.5 grid grid-cols-3 gap-1">
           {displayedPosts.map((post) => {
             const first = post.media[0];
             return (
@@ -590,9 +604,9 @@ export default function ProfilePage() {
                 ) : null}
 
                 {post.isReel ? (
-                  <Film className="absolute right-2.5 top-2.5 h-4 w-4 text-white drop-shadow" />
+                  <Film className="absolute right-2.5 top-2.5 h-5 w-5 text-white drop-shadow" />
                 ) : post.media.length > 1 ? (
-                  <Copy className="absolute right-2.5 top-2.5 h-4 w-4 text-white drop-shadow" />
+                  <Copy className="absolute right-2.5 top-2.5 h-5 w-5 text-white drop-shadow" />
                 ) : null}
 
                 <div className="absolute inset-0 hidden items-center justify-center gap-6 bg-black/45 text-white group-hover:flex">
@@ -666,7 +680,9 @@ export default function ProfilePage() {
                         <div className="min-w-0 leading-tight">
                           <div className="flex items-center gap-1 text-sm font-semibold">
                             <span className="truncate">{item.username}</span>
-                            {item.isVerified && <VerifiedBadge className="h-3.5 w-3.5 shrink-0" />}
+                            {item.isVerified && (
+                              <VerifiedBadge className="h-3.5 w-3.5 shrink-0" />
+                            )}
                           </div>
                           <div className="truncate text-xs text-[var(--ig-text-secondary)]">
                             {item.displayName}
@@ -680,7 +696,7 @@ export default function ProfilePage() {
                           className={`shrink-0 rounded-lg px-4 py-1.5 text-xs font-semibold ${
                             item.isFollowing || item.followStatus === "PENDING"
                               ? "ig-btn-secondary"
-                              : "bg-[#0095F6] text-white hover:bg-[#1877F2]"
+                              : "ig-btn-primary"
                           }`}
                         >
                           {item.isFollowing
@@ -735,7 +751,7 @@ export default function ProfilePage() {
               </button>
               <button
                 type="submit"
-                className="flex-1 rounded-lg bg-[#0095F6] py-2 text-sm font-semibold text-white hover:bg-[#1877F2]"
+                className="ig-btn-primary flex-1 rounded-lg py-2 text-sm font-semibold"
               >
                 Share
               </button>

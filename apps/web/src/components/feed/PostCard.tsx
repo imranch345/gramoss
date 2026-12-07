@@ -2,8 +2,9 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
+import { ChevronLeft, ChevronRight, MoreHorizontal, Repeat2 } from "lucide-react";
 import {
+  formatCompactCount,
   formatRelativeTime,
   MEDIA_FILTERS,
   type PostDTO,
@@ -220,8 +221,7 @@ export function PostCard({
       {/* Media Frame */}
       <div
         onDoubleClick={handleDoubleTap}
-        className={`relative w-full overflow-hidden rounded-[4px] border bg-black select-none ${aspectClass}`}
-        style={{ borderColor: "var(--ig-border)" }}
+        className={`relative w-full overflow-hidden bg-black select-none ${aspectClass}`}
       >
         {currentMedia && currentMedia.type === "VIDEO" ? (
           <video
@@ -286,24 +286,48 @@ export function PostCard({
         )}
       </div>
 
-      {/* Action Bar */}
-      <div className="mt-2.5 flex items-center justify-between px-0.5">
+      {/* Action Bar with inline counts matching Instagram Prism */}
+      <div className="mt-2 flex items-center justify-between">
         <div className="flex items-center gap-4">
           <button
             type="button"
             onClick={() => toggleLike()}
             aria-label={post.isLiked ? "Unlike" : "Like"}
-            className="transition-transform active:scale-125 hover:opacity-70"
+            className="flex items-center gap-1.5 py-1 transition-transform active:scale-110 hover:opacity-70"
           >
             <HeartIcon filled={post.isLiked} className="h-6 w-6" />
+            {!post.hideLikeAndViewCounts && post.likesCount > 0 && (
+              <span className="text-[14px] font-semibold leading-[18px]">
+                {formatCompactCount(post.likesCount)}
+              </span>
+            )}
           </button>
           <button
             type="button"
             onClick={() => setActivePostModal(post)}
             aria-label="Comment"
-            className="hover:opacity-70"
+            className="flex items-center gap-1.5 py-1 hover:opacity-70"
           >
             <CommentIcon className="h-6 w-6" />
+            {post.commentsCount > 0 && (
+              <span className="text-[14px] font-semibold leading-[18px]">
+                {formatCompactCount(post.commentsCount)}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              void navigator.clipboard?.writeText(
+                `${window.location.origin}/${post.author.username}`
+              );
+              setReportNotice("Repost link copied");
+              setTimeout(() => setReportNotice(null), 1800);
+            }}
+            aria-label="Repost"
+            className="flex items-center gap-1.5 py-1 hover:opacity-70"
+          >
+            <Repeat2 className="h-6 w-6 stroke-[1.75]" />
           </button>
           <button
             type="button"
@@ -315,7 +339,7 @@ export function PostCard({
               setTimeout(() => setReportNotice(null), 1800);
             }}
             aria-label="Share"
-            className="hover:opacity-70"
+            className="flex items-center gap-1.5 py-1 hover:opacity-70"
           >
             <ShareIcon className="h-6 w-6" />
           </button>
@@ -325,18 +349,11 @@ export function PostCard({
           type="button"
           onClick={toggleSave}
           aria-label={post.isSaved ? "Unsave" : "Save"}
-          className="hover:opacity-70"
+          className="py-1 hover:opacity-70"
         >
           <BookmarkIcon filled={post.isSaved} className="h-6 w-6" />
         </button>
       </div>
-
-      {/* Likes count */}
-      {!post.hideLikeAndViewCounts && (
-        <div className="mt-2 px-0.5 text-sm font-semibold">
-          {post.likesCount.toLocaleString()} {post.likesCount === 1 ? "like" : "likes"}
-        </div>
-      )}
 
       {/* Caption */}
       {post.caption && (

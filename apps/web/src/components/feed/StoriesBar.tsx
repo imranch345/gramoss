@@ -23,7 +23,7 @@ export function StoriesBar({ groups }: { groups: StoryGroupDTO[] }) {
   };
 
   return (
-    <div className="relative mx-auto mb-4 w-full max-w-[630px]">
+    <div className="relative mx-auto mb-6 w-full max-w-[630px]">
       <div
         ref={scrollRef}
         className="no-scrollbar flex items-center gap-4 overflow-x-auto px-2 py-2"
@@ -53,7 +53,7 @@ export function StoriesBar({ groups }: { groups: StoryGroupDTO[] }) {
                   e.stopPropagation();
                   openCreateModal("STORY");
                 }}
-                className="absolute bottom-0 right-0 flex h-5 w-5 items-center justify-center rounded-full border-2 bg-[#0095F6] text-white hover:bg-[#1877F2]"
+                className="ig-btn-primary absolute bottom-0 right-0 flex h-5 w-5 items-center justify-center rounded-full border-2"
                 style={{ borderColor: "var(--ig-bg-primary)" }}
               >
                 <Plus className="h-3 w-3 stroke-[3]" />
