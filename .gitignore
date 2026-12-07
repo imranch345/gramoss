@@ -11,6 +11,10 @@ build/
 .expo/
 web-build/
 *.tsbuildinfo
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
 
 # Environment & Secrets
 .env

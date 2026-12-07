@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ZodSchema } from "zod";
+import { ZodType } from "zod";
 import { RATE_LIMITS } from "@gramoss/shared";
 import { checkRateLimit } from "./security/rate-limit";
 import {
@@ -13,7 +13,7 @@ export function jsonError(message: string, status = 400, extra?: Record<string, 
   return NextResponse.json({ error: message, ...extra }, { status });
 }
 
-export async function parseBody<T>(req: NextRequest, schema: ZodSchema<T>) {
+export async function parseBody<T>(req: NextRequest, schema: ZodType<T>) {
   let raw: unknown;
   try {
     raw = await req.json();
