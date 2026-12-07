@@ -18,6 +18,7 @@ import {
 } from "../icons/InstagramIcons";
 import { StoryRingAvatar } from "./StoryRingAvatar";
 import { useApp } from "../providers/AppProvider";
+import { SharePostModal } from "../modals/SharePostModal";
 
 function renderFormattedCaption(text: string) {
   const tokens = text.split(/(\s+)/);
@@ -67,6 +68,7 @@ export function PostCard({
   const [commentText, setCommentText] = useState("");
   const [submittingComment, setSubmittingComment] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [reportNotice, setReportNotice] = useState<string | null>(null);
 
   const currentMedia = post.media[slideIdx] ?? post.media[0];
@@ -110,6 +112,28 @@ export function PostCard({
     if (res.ok) {
       const data = (await res.json()) as { isSaved: boolean };
       setPost((p) => ({ ...p, isSaved: data.isSaved }));
+    }
+  };
+
+  const toggleRepost = async () => {
+    if (!user) {
+      window.location.href = "/accounts/login";
+      return;
+    }
+    const optimistic = !post.isReposted;
+    setPost((p) => ({
+      ...p,
+      isReposted: optimistic,
+      repostsCount: Math.max(0, p.repostsCount + (optimistic ? 1 : -1)),
+    }));
+    const res = await fetch(`/api/posts/${post.id}/repost`, { method: "POST" });
+    if (res.ok) {
+      const data = (await res.json()) as { isReposted: boolean; repostsCount: number };
+      setPost((p) => ({
+        ...p,
+        isReposted: data.isReposted,
+        repostsCount: data.repostsCount,
+      }));
     }
   };
 
@@ -317,27 +341,21 @@ export function PostCard({
           </button>
           <button
             type="button"
-            onClick={() => {
-              void navigator.clipboard?.writeText(
-                `${window.location.origin}/${post.author.username}`
-              );
-              setReportNotice("Repost link copied");
-              setTimeout(() => setReportNotice(null), 1800);
-            }}
-            aria-label="Repost"
+            onClick={toggleRepost}
+            aria-label={post.isReposted ? "Undo repost" : "Repost"}
             className="flex items-center gap-1.5 py-1 hover:opacity-70"
+            style={post.isReposted ? { color: "var(--ig-accent-blue)" } : undefined}
           >
             <Repeat2 className="h-6 w-6 stroke-[1.75]" />
+            {!post.hideLikeAndViewCounts && post.repostsCount > 0 && (
+              <span className="text-[14px] font-semibold leading-[18px]">
+                {formatCompactCount(post.repostsCount)}
+              </span>
+            )}
           </button>
           <button
             type="button"
-            onClick={() => {
-              void navigator.clipboard?.writeText(
-                `${window.location.origin}/${post.author.username}`
-              );
-              setReportNotice("Link copied to clipboard");
-              setTimeout(() => setReportNotice(null), 1800);
-            }}
+            onClick={() => setShareOpen(true)}
             aria-label="Share"
             className="flex items-center gap-1.5 py-1 hover:opacity-70"
           >
@@ -494,6 +512,7 @@ export function PostCard({
           </div>
         </div>
       )}
+      <SharePostModal post={post} open={shareOpen} onClose={() => setShareOpen(false)} />
     </article>
   );
 }

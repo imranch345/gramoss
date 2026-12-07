@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ChevronDown,
@@ -13,20 +13,23 @@ import {
   Search,
   Send,
   Smile,
+  Square,
   Sticker,
   Video,
 } from "lucide-react";
 import {
   formatRelativeTime,
+  sanitizeMediaUrl,
   type ConversationDTO,
   type MessageDTO,
+  type NoteDTO,
 } from "@gramoss/shared";
 import { useApp } from "@/components/providers/AppProvider";
 import { StoryRingAvatar } from "@/components/feed/StoryRingAvatar";
 import { MessengerIcon, VerifiedBadge } from "@/components/icons/InstagramIcons";
 
 export default function DirectInboxPage() {
-  const { user } = useApp();
+  const { user, setActivePostModal } = useApp();
   const [conversations, setConversations] = useState<ConversationDTO[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<MessageDTO[]>([]);
@@ -36,16 +39,31 @@ export default function DirectInboxPage() {
   const [newChatOpen, setNewChatOpen] = useState(false);
   const [recipientInput, setRecipientInput] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [noteText, setNoteText] = useState("");
+  const [notes, setNotes] = useState<NoteDTO[]>([]);
+  const [noteModalOpen, setNoteModalOpen] = useState(false);
+  const [noteDraft, setNoteDraft] = useState("");
+  const [recording, setRecording] = useState(false);
+  const [micError, setMicError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const latestMessageTimeRef = useRef<string | null>(null);
+
+  const loadNotes = useCallback(async () => {
     if (!user) return;
-    try {
-      setNoteText(window.localStorage.getItem(`gramoss-note:${user.username.toLowerCase()}`) || "");
-    } catch {
-      // ignore
+    const res = await fetch("/api/notes", { cache: "no-store" });
+    if (res.ok) {
+      const data = (await res.json()) as { notes?: NoteDTO[] };
+      setNotes(data.notes ?? []);
     }
   }, [user]);
+
+  useEffect(() => {
+    void loadNotes();
+  }, [loadNotes]);
+
+  const ownNote = notes.find((n) => n.userId === user?.id) ?? null;
+  const peerNotes = notes.filter((n) => n.userId !== user?.id);
 
   const loadConversations = useCallback(async () => {
     if (!user) return;
@@ -64,11 +82,46 @@ export default function DirectInboxPage() {
   }, [loadConversations]);
 
   useEffect(() => {
+    latestMessageTimeRef.current = messages[messages.length - 1]?.createdAt ?? null;
+  }, [messages]);
+
+  useEffect(() => {
     if (!activeId || !user) return;
+    latestMessageTimeRef.current = null;
+    let cancelled = false;
+
     void fetch(`/api/direct/conversations/${activeId}/messages`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : { messages: [] }))
-      .then((data: { messages: MessageDTO[] }) => setMessages(data.messages || []));
-  }, [activeId, user]);
+      .then((data: { messages: MessageDTO[] }) => {
+        if (!cancelled) {
+          setMessages(data.messages || []);
+        }
+      });
+
+    const interval = setInterval(() => {
+      const after = latestMessageTimeRef.current;
+      const qs = after ? `?after=${encodeURIComponent(after)}` : "";
+      void fetch(`/api/direct/conversations/${activeId}/messages${qs}`, {
+        cache: "no-store",
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data: { messages?: MessageDTO[] } | null) => {
+          if (cancelled || !data?.messages?.length) return;
+          setMessages((prev) => {
+            const seen = new Set(prev.map((m) => m.id));
+            const incoming = data.messages!.filter((m) => !seen.has(m.id));
+            return incoming.length > 0 ? [...prev, ...incoming] : prev;
+          });
+          void loadConversations();
+        })
+        .catch(() => {});
+    }, 2500);
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [activeId, user, loadConversations]);
 
   if (!user) {
     return (
@@ -133,9 +186,8 @@ export default function DirectInboxPage() {
     }
   };
 
-  const handleMediaSend = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !activeId) return;
+  const uploadAndSendMedia = async (file: File) => {
+    if (!activeId) return;
     const formData = new FormData();
     formData.append("file", file);
     const up = await fetch("/api/upload", { method: "POST", body: formData });
@@ -143,16 +195,76 @@ export default function DirectInboxPage() {
     const uploaded = (await up.json()) as { url?: string };
     if (!uploaded.url) return;
 
-    const res = await fetch(`/api/direct/conversations/${activeId}/messages`, {
+    const msgRes = await fetch(`/api/direct/conversations/${activeId}/messages`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ mediaUrl: uploaded.url }),
     });
-    if (res.ok) {
-      const data = (await res.json()) as { message: MessageDTO };
-      setMessages((prev) => [...prev, data.message]);
+    if (msgRes.ok) {
+      const msgData = (await msgRes.json()) as { message: MessageDTO };
+      setMessages((prev) => [...prev, msgData.message]);
       void loadConversations();
     }
+  };
+
+  const toggleVoiceRecording = async () => {
+    setMicError(null);
+    if (recording && mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop();
+      setRecording(false);
+      return;
+    }
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setMicError("Voice recording is not supported in this browser.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      audioChunksRef.current = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(audioChunksRef.current, {
+          type: recorder.mimeType || "audio/webm",
+        });
+        if (blob.size === 0) return;
+        const ext = blob.type.includes("ogg")
+          ? "ogg"
+          : blob.type.includes("mp4")
+            ? "mp4"
+            : "webm";
+        await uploadAndSendMedia(new File([blob], `voice.${ext}`, { type: blob.type }));
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setRecording(true);
+    } catch {
+      setMicError("Microphone permission denied.");
+    }
+  };
+
+  const handleSaveNote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = noteDraft.trim().slice(0, 60);
+    if (!trimmed) {
+      await fetch("/api/notes", { method: "DELETE" });
+    } else {
+      await fetch("/api/notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: trimmed }),
+      });
+    }
+    setNoteModalOpen(false);
+    void loadNotes();
+  };
+
+  const handleMediaSend = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) await uploadAndSendMedia(file);
   };
 
   const handleReact = async (msgId: string) => {
@@ -234,16 +346,23 @@ export default function DirectInboxPage() {
 
         {/* DM Notes Tray */}
         <div className="no-scrollbar flex items-end gap-4 overflow-x-auto px-5 pb-3 pt-5">
-          <div className="relative flex w-[68px] shrink-0 flex-col items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              setNoteDraft(ownNote?.text ?? "");
+              setNoteModalOpen(true);
+            }}
+            className="relative flex w-[68px] shrink-0 flex-col items-center gap-1"
+          >
             <div
               className="absolute -top-4 left-1/2 z-10 min-h-[34px] max-w-[82px] -translate-x-1/2 truncate rounded-[14px] px-2.5 py-1.5 text-[11px] leading-[13px]"
               style={{
                 backgroundColor: "var(--ig-bg-elevated)",
-                color: noteText ? "var(--ig-text-primary)" : "var(--ig-text-secondary)",
+                color: ownNote?.text ? "var(--ig-text-primary)" : "var(--ig-text-secondary)",
                 boxShadow: "0 4px 12px rgba(12, 16, 20, 0.15)",
               }}
             >
-              {noteText || "Note..."}
+              {ownNote?.text || "Note..."}
             </div>
             <StoryRingAvatar
               src={user.avatarUrl}
@@ -253,7 +372,34 @@ export default function DirectInboxPage() {
             <span className="truncate text-[12px] leading-[16px] text-[var(--ig-text-secondary)]">
               Your note
             </span>
-          </div>
+          </button>
+
+          {peerNotes.map((n) => (
+            <Link
+              key={n.id}
+              href={`/${n.author.username}`}
+              className="relative flex w-[68px] shrink-0 flex-col items-center gap-1"
+            >
+              <div
+                className="absolute -top-4 left-1/2 z-10 min-h-[34px] max-w-[82px] -translate-x-1/2 truncate rounded-[14px] px-2.5 py-1.5 text-[11px] leading-[13px]"
+                style={{
+                  backgroundColor: "var(--ig-bg-elevated)",
+                  color: "var(--ig-text-primary)",
+                  boxShadow: "0 4px 12px rgba(12, 16, 20, 0.15)",
+                }}
+              >
+                {n.text}
+              </div>
+              <StoryRingAvatar
+                src={n.author.avatarUrl}
+                username={n.author.username}
+                size={56}
+              />
+              <span className="w-full truncate text-center text-[12px] leading-[16px] text-[var(--ig-text-secondary)]">
+                {n.author.username}
+              </span>
+            </Link>
+          ))}
         </div>
 
         {/* Primary / General / Requests Tabs (43px, 1px active border) */}
@@ -445,17 +591,65 @@ export default function DirectInboxPage() {
             <div className="flex-1 space-y-2.5 overflow-y-auto p-5">
               {messages.map((m) => {
                 const isSelf = m.senderId === user.id;
+                const safeMedia = sanitizeMediaUrl(m.mediaUrl);
+                const isAudio = Boolean(safeMedia && /\.(webm|ogg|wav)$/i.test(safeMedia));
+                const isVideo = Boolean(safeMedia && /\.mp4$/i.test(safeMedia));
+                const sharedThumb = sanitizeMediaUrl(
+                  m.sharedPost?.media[0]?.thumbnailUrl || m.sharedPost?.media[0]?.url
+                );
+
                 return (
                   <div
                     key={m.id}
                     className={`flex flex-col ${isSelf ? "items-end" : "items-start"}`}
                   >
-                    {m.mediaUrl ? (
-                      <img
-                        src={m.mediaUrl}
-                        alt="Attachment"
-                        className="max-w-[260px] rounded-[18px] object-cover"
-                      />
+                    {m.sharedPost ? (
+                      <button
+                        type="button"
+                        onClick={() => setActivePostModal(m.sharedPost!)}
+                        className="w-[240px] overflow-hidden rounded-[18px] border text-left transition-opacity hover:opacity-90"
+                        style={{
+                          backgroundColor: "var(--ig-bg-elevated)",
+                          borderColor: "var(--ig-border-light)",
+                        }}
+                      >
+                        <div className="flex items-center gap-2 px-3 py-2 text-xs font-semibold">
+                          <StoryRingAvatar
+                            src={m.sharedPost.author.avatarUrl}
+                            username={m.sharedPost.author.username}
+                            size={24}
+                          />
+                          <span className="truncate">{m.sharedPost.author.username}</span>
+                        </div>
+                        {sharedThumb && (
+                          <img
+                            src={sharedThumb}
+                            alt={m.sharedPost.caption || "Shared post"}
+                            className="aspect-square w-full object-cover"
+                          />
+                        )}
+                        {m.sharedPost.caption && (
+                          <p className="line-clamp-2 px-3 py-2 text-xs text-[var(--ig-text-secondary)]">
+                            {m.sharedPost.caption}
+                          </p>
+                        )}
+                      </button>
+                    ) : safeMedia ? (
+                      isAudio ? (
+                        <audio controls src={safeMedia} className="max-w-[260px]" />
+                      ) : isVideo ? (
+                        <video
+                          controls
+                          src={safeMedia}
+                          className="max-w-[260px] rounded-[18px]"
+                        />
+                      ) : (
+                        <img
+                          src={safeMedia}
+                          alt="Attachment"
+                          className="max-w-[260px] rounded-[18px] object-cover"
+                        />
+                      )
                     ) : (
                       <button
                         type="button"
@@ -492,6 +686,9 @@ export default function DirectInboxPage() {
 
             {/* Composer Pill (46px tall, 22px radius, #dbdfe4 border, 15px text, 24px icons) */}
             <form onSubmit={(e) => handleSend(e)} className="p-4">
+              {micError && (
+                <p className="mb-1.5 px-2 text-xs text-[#ED4956]">{micError}</p>
+              )}
               <div
                 className="flex h-[46px] items-center gap-3 rounded-[22px] border px-4"
                 style={{
@@ -526,10 +723,15 @@ export default function DirectInboxPage() {
                   <div className="flex items-center gap-3">
                     <button
                       type="button"
-                      aria-label="Voice clip"
-                      className="hover:opacity-70"
+                      onClick={() => void toggleVoiceRecording()}
+                      aria-label={recording ? "Stop voice clip" : "Voice clip"}
+                      className={`hover:opacity-70 ${recording ? "text-[#ED4956]" : ""}`}
                     >
-                      <Mic className="h-6 w-6" />
+                      {recording ? (
+                        <Square className="h-5 w-5 fill-current" />
+                      ) : (
+                        <Mic className="h-6 w-6" />
+                      )}
                     </button>
                     <label
                       aria-label="Add photo or video"
@@ -598,6 +800,54 @@ export default function DirectInboxPage() {
             >
               Chat
             </button>
+          </form>
+        </div>
+      )}
+
+      {/* 24h Note Modal */}
+      {noteModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
+          onClick={() => setNoteModalOpen(false)}
+        >
+          <form
+            onSubmit={handleSaveNote}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[360px] rounded-2xl border p-5"
+            style={{
+              backgroundColor: "var(--ig-bg-elevated)",
+              borderColor: "var(--ig-border)",
+            }}
+          >
+            <h3 className="mb-3 text-center text-base font-semibold">New note</h3>
+            <input
+              type="text"
+              autoFocus
+              maxLength={60}
+              value={noteDraft}
+              onChange={(e) => setNoteDraft(e.target.value)}
+              placeholder="Share a thought..."
+              className="mb-3 w-full rounded-lg border bg-transparent px-3.5 py-2.5 text-sm focus:outline-none"
+              style={{ borderColor: "var(--ig-border)" }}
+            />
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setNoteModalOpen(false)}
+                className="ig-btn-secondary flex-1 rounded-lg py-2 text-sm font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="ig-btn-primary flex-1 rounded-lg py-2 text-sm font-semibold"
+              >
+                Share
+              </button>
+            </div>
+            <p className="mt-2.5 text-center text-[11px] text-[var(--ig-text-secondary)]">
+              Visible for 24 hours. Leave empty to clear.
+            </p>
           </form>
         </div>
       )}

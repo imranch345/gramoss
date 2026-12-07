@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, Film, ImagePlus, Sparkles, Trash2, X } from "lucide-react";
-import { MEDIA_FILTERS } from "@gramoss/shared";
+import { MEDIA_FILTERS, sanitizeMediaUrl } from "@gramoss/shared";
 import { useApp, type PublishTarget } from "../providers/AppProvider";
 import { StoryRingAvatar } from "../feed/StoryRingAvatar";
 
@@ -13,21 +13,6 @@ interface StagedMedia {
   mediaType: "IMAGE" | "VIDEO";
   filterName: string;
   altText: string;
-}
-
-function sanitizeMediaUrl(raw: string): string | null {
-  const trimmed = raw.trim().replace(/[<>"'`]/g, "");
-  if (!trimmed) return null;
-  if (/^\/uploads\/[a-zA-Z0-9._-]+$/.test(trimmed)) return trimmed;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
-      return parsed.href.replace(/[<>"'`]/g, "");
-    }
-    return null;
-  } catch {
-    return null;
-  }
 }
 
 function MediaPreview({
@@ -75,6 +60,7 @@ export function CreatePostModal() {
   const [aspectRatio, setAspectRatio] = useState<"1:1" | "4:5" | "16:9" | "9:16">("1:1");
   const [caption, setCaption] = useState("");
   const [location, setLocation] = useState("");
+  const [taggedPeople, setTaggedPeople] = useState("");
   const [audioName, setAudioName] = useState("");
   const [closeFriends, setCloseFriends] = useState(false);
   const [hideLikes, setHideLikes] = useState(false);
@@ -106,6 +92,7 @@ export function CreatePostModal() {
     setUrlInput("");
     setCaption("");
     setLocation("");
+    setTaggedPeople("");
     setAudioName("");
     setCloseFriends(false);
     setHideLikes(false);
@@ -137,7 +124,7 @@ export function CreatePostModal() {
         }
         uploaded.push({
           url: data.url,
-          mediaType: data.mediaType ?? "IMAGE",
+          mediaType: data.mediaType === "VIDEO" ? "VIDEO" : "IMAGE",
           filterName: "normal",
           altText: "",
         });
@@ -245,6 +232,10 @@ export function CreatePostModal() {
             audioName: target === "REEL" && audioName.trim() ? audioName.trim() : undefined,
             hideLikeAndViewCounts: hideLikes,
             commentsDisabled: disableComments,
+            taggedUsernames: taggedPeople
+              .split(",")
+              .map((u) => u.trim().replace(/^@/, ""))
+              .filter(Boolean),
             media: items.map((m) => ({
               url: m.url,
               type: m.mediaType,
@@ -621,6 +612,14 @@ export function CreatePostModal() {
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
                     placeholder="Add location"
+                    className="w-full border-t bg-transparent pt-2.5 text-[14px] leading-[18px] focus:outline-none"
+                    style={{ borderColor: "var(--ig-border-light)" }}
+                  />
+                  <input
+                    type="text"
+                    value={taggedPeople}
+                    onChange={(e) => setTaggedPeople(e.target.value)}
+                    placeholder="Tag people (comma-separated usernames)"
                     className="w-full border-t bg-transparent pt-2.5 text-[14px] leading-[18px] focus:outline-none"
                     style={{ borderColor: "var(--ig-border-light)" }}
                   />

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   signupSchema,
   createPostSchema,
+  upsertNoteSchema,
+  createHighlightSchema,
   formatCompactCount,
   extractHashtags,
   extractMentions,
@@ -36,6 +38,15 @@ describe("@gramoss/shared validation", () => {
     }));
     const res = createPostSchema.safeParse({ caption: "Too many", media });
     assert.equal(res.success, false);
+  });
+
+  it("enforces 60-char note limit and highlight payload rules", () => {
+    assert.equal(upsertNoteSchema.safeParse({ text: "Shipping v2" }).success, true);
+    assert.equal(upsertNoteSchema.safeParse({ text: "x".repeat(61) }).success, false);
+    assert.equal(
+      createHighlightSchema.safeParse({ title: "Travel", storyIds: [] }).success,
+      false
+    );
   });
 });
 

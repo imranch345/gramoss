@@ -38,3 +38,19 @@ export function sanitizePlainText(input: string): string {
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
     .trim();
 }
+
+export function sanitizeMediaUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim().replace(/[<>"'`]/g, "");
+  if (!trimmed) return null;
+  if (/^\/uploads\/[a-zA-Z0-9._-]+$/.test(trimmed)) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return parsed.href.replace(/[<>"'`]/g, "");
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}

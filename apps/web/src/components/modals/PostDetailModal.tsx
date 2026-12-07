@@ -4,12 +4,14 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Repeat2, Smile, X } from "lucide-react";
 import {
+  formatCompactCount,
   formatRelativeTime,
   MEDIA_FILTERS,
   type CommentDTO,
   type PostDTO,
 } from "@gramoss/shared";
 import { useApp } from "../providers/AppProvider";
+import { SharePostModal } from "./SharePostModal";
 import {
   BookmarkIcon,
   CommentIcon,
@@ -26,6 +28,7 @@ export function PostDetailModal() {
   const [slideIdx, setSlideIdx] = useState(0);
   const [text, setText] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   useEffect(() => {
     if (!activePostModal) {
@@ -73,6 +76,20 @@ export function PostDetailModal() {
     if (res.ok) {
       const data = (await res.json()) as { isSaved: boolean };
       setPost((p) => (p ? { ...p, isSaved: data.isSaved } : p));
+    }
+  };
+
+  const toggleRepost = async () => {
+    if (!user) {
+      window.location.href = "/accounts/login";
+      return;
+    }
+    const res = await fetch(`/api/posts/${post.id}/repost`, { method: "POST" });
+    if (res.ok) {
+      const data = (await res.json()) as { isReposted: boolean; repostsCount: number };
+      setPost((p) =>
+        p ? { ...p, isReposted: data.isReposted, repostsCount: data.repostsCount } : p
+      );
     }
   };
 
@@ -270,8 +287,28 @@ export function PostDetailModal() {
                   <HeartIcon filled={post.isLiked} className="h-6 w-6" />
                 </button>
                 <CommentIcon className="h-6 w-6" />
-                <Repeat2 className="h-6 w-6 stroke-[1.75]" />
-                <ShareIcon className="h-6 w-6" />
+                <button
+                  type="button"
+                  onClick={toggleRepost}
+                  aria-label="Repost"
+                  className="flex items-center gap-1 hover:opacity-70"
+                  style={post.isReposted ? { color: "var(--ig-accent-blue)" } : undefined}
+                >
+                  <Repeat2 className="h-6 w-6 stroke-[1.75]" />
+                  {!post.hideLikeAndViewCounts && post.repostsCount > 0 && (
+                    <span className="text-[13px] font-semibold">
+                      {formatCompactCount(post.repostsCount)}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShareOpen(true)}
+                  aria-label="Share"
+                  className="hover:opacity-70"
+                >
+                  <ShareIcon className="h-6 w-6" />
+                </button>
               </div>
               <button type="button" onClick={toggleSave} className="hover:opacity-70">
                 <BookmarkIcon filled={post.isSaved} className="h-6 w-6" />
@@ -324,6 +361,7 @@ export function PostDetailModal() {
           )}
         </div>
       </div>
+      <SharePostModal post={post} open={shareOpen} onClose={() => setShareOpen(false)} />
     </div>
   );
 }

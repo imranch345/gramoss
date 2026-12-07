@@ -1,5 +1,29 @@
-import { FollowStatus, prisma } from "@gramoss/db";
-import type { PostDTO, StoryGroupDTO, UserSummary } from "@gramoss/shared";
+import { FollowStatus, Prisma, prisma } from "@gramoss/db";
+import type { MessageDTO, PostDTO, StoryGroupDTO, UserSummary } from "@gramoss/shared";
+
+export const USER_SUMMARY_SELECT = {
+  id: true,
+  username: true,
+  displayName: true,
+  avatarUrl: true,
+  isVerified: true,
+  isPrivate: true,
+} as const;
+
+export const POST_INCLUDE = {
+  author: { select: USER_SUMMARY_SELECT },
+  media: { orderBy: { order: "asc" as const } },
+  comments: {
+    where: { parentId: null },
+    take: 2,
+    orderBy: { createdAt: "desc" as const },
+    include: {
+      author: { select: USER_SUMMARY_SELECT },
+    },
+  },
+} satisfies Prisma.PostInclude;
+
+type PostWithRelations = Prisma.PostGetPayload<{ include: typeof POST_INCLUDE }>;
 
 export function toUserSummary(
   u: {
@@ -50,61 +74,13 @@ export async function getAcceptedFollowingIds(viewerId?: string | null): Promise
 }
 
 export async function hydratePosts(
-  posts: Array<{
-    id: string;
-    caption: string;
-    location: string | null;
-    aspectRatio: string;
-    isReel: boolean;
-    audioName: string | null;
-    hideLikeAndViewCounts: boolean;
-    commentsDisabled: boolean;
-    likesCount: number;
-    commentsCount: number;
-    viewsCount: number;
-    createdAt: Date;
-    author: {
-      id: string;
-      username: string;
-      displayName: string;
-      avatarUrl: string | null;
-      isVerified: boolean;
-      isPrivate: boolean;
-    };
-    media: Array<{
-      id: string;
-      url: string;
-      thumbnailUrl: string | null;
-      type: "IMAGE" | "VIDEO";
-      width: number;
-      height: number;
-      filterName: string | null;
-      altText: string | null;
-      order: number;
-    }>;
-    comments: Array<{
-      id: string;
-      postId: string;
-      parentId: string | null;
-      text: string;
-      likesCount: number;
-      createdAt: Date;
-      author: {
-        id: string;
-        username: string;
-        displayName: string;
-        avatarUrl: string | null;
-        isVerified: boolean;
-        isPrivate: boolean;
-      };
-    }>;
-  }>,
+  posts: PostWithRelations[],
   viewerId?: string | null
 ): Promise<PostDTO[]> {
   if (posts.length === 0) return [];
   const postIds = posts.map((p) => p.id);
 
-  const [likes, saves, following] = viewerId
+  const [likes, saves, reposts, following] = viewerId
     ? await Promise.all([
         prisma.like.findMany({
           where: { userId: viewerId, postId: { in: postIds } },
@@ -114,12 +90,17 @@ export async function hydratePosts(
           where: { userId: viewerId, postId: { in: postIds } },
           select: { postId: true },
         }),
+        prisma.repost.findMany({
+          where: { userId: viewerId, postId: { in: postIds } },
+          select: { postId: true },
+        }),
         getAcceptedFollowingIds(viewerId),
       ])
-    : [[], [], new Set<string>()];
+    : [[], [], [], new Set<string>()];
 
   const likedSet = new Set(likes.map((l) => l.postId));
   const savedSet = new Set(saves.map((s) => s.postId));
+  const repostedSet = new Set(reposts.map((r) => r.postId));
 
   return posts.map((p) => ({
     id: p.id,
@@ -136,9 +117,11 @@ export async function hydratePosts(
     commentsDisabled: p.commentsDisabled,
     likesCount: p.likesCount,
     commentsCount: p.commentsCount,
+    repostsCount: p.repostsCount,
     viewsCount: p.viewsCount,
     isLiked: likedSet.has(p.id),
     isSaved: savedSet.has(p.id),
+    isReposted: repostedSet.has(p.id),
     createdAt: p.createdAt.toISOString(),
     media: p.media.map((m) => ({
       id: m.id,
@@ -165,13 +148,22 @@ export async function hydratePosts(
 }
 
 export async function getActiveStoryGroups(viewerId?: string | null): Promise<StoryGroupDTO[]> {
-  const blocked = await getBlockedUserIds(viewerId);
-  const following = await getAcceptedFollowingIds(viewerId);
+  const [blocked, following, mutedStoryRows] = await Promise.all([
+    getBlockedUserIds(viewerId),
+    getAcceptedFollowingIds(viewerId),
+    viewerId
+      ? prisma.mute.findMany({
+          where: { muterId: viewerId, muteStory: true },
+          select: { mutedId: true },
+        })
+      : Promise.resolve([]),
+  ]);
+  const excluded = new Set([...blocked, ...mutedStoryRows.map((m) => m.mutedId)]);
 
   const stories = await prisma.story.findMany({
     where: {
       expiresAt: { gt: new Date() },
-      authorId: { notIn: Array.from(blocked) },
+      authorId: { notIn: Array.from(excluded) },
       OR: [
         { author: { isPrivate: false } },
         ...(viewerId
@@ -229,4 +221,47 @@ export async function getActiveStoryGroups(viewerId?: string | null): Promise<St
   }
 
   return Array.from(groups.values());
+}
+
+/**
+ * Maps raw Message records to MessageDTOs with hydrated sharedPost previews.
+ */
+export async function hydrateMessages(
+  messages: Array<{
+    id: string;
+    conversationId: string;
+    senderId: string;
+    text: string | null;
+    mediaUrl: string | null;
+    sharedPostId: string | null;
+    reaction: string | null;
+    createdAt: Date;
+  }>,
+  viewerId: string
+): Promise<MessageDTO[]> {
+  const sharedIds = Array.from(
+    new Set(messages.map((m) => m.sharedPostId).filter((id): id is string => Boolean(id)))
+  );
+
+  const postMap = new Map<string, PostDTO>();
+  if (sharedIds.length > 0) {
+    const rawPosts = await prisma.post.findMany({
+      where: { id: { in: sharedIds } },
+      include: POST_INCLUDE,
+    });
+    const hydrated = await hydratePosts(rawPosts, viewerId);
+    for (const p of hydrated) postMap.set(p.id, p);
+  }
+
+  return messages.map((m) => ({
+    id: m.id,
+    conversationId: m.conversationId,
+    senderId: m.senderId,
+    text: m.text,
+    mediaUrl: m.mediaUrl,
+    sharedPostId: m.sharedPostId,
+    sharedPost: m.sharedPostId ? (postMap.get(m.sharedPostId) ?? null) : null,
+    reaction: m.reaction,
+    createdAt: m.createdAt.toISOString(),
+  }));
 }

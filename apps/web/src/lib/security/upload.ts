@@ -7,7 +7,7 @@ const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 
 export interface ValidatedUpload {
   extension: string;
-  mediaType: "IMAGE" | "VIDEO";
+  mediaType: "IMAGE" | "VIDEO" | "AUDIO";
   mimeType: string;
 }
 
@@ -29,6 +29,26 @@ export function inspectMagicBytes(buf: Buffer): ValidatedUpload | null {
   ) {
     return { extension: "webp", mediaType: "IMAGE", mimeType: "image/webp" };
   }
+  // WAV: RIFF....WAVE
+  if (
+    buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buf.subarray(8, 12).toString("ascii") === "WAVE"
+  ) {
+    return { extension: "wav", mediaType: "AUDIO", mimeType: "audio/wav" };
+  }
+  // OGG: OggS
+  if (buf.subarray(0, 4).toString("ascii") === "OggS") {
+    return { extension: "ogg", mediaType: "AUDIO", mimeType: "audio/ogg" };
+  }
+  // WebM audio/video (EBML header: 1A 45 DF A3)
+  if (
+    buf[0] === 0x1a &&
+    buf[1] === 0x45 &&
+    buf[2] === 0xdf &&
+    buf[3] === 0xa3
+  ) {
+    return { extension: "webm", mediaType: "AUDIO", mimeType: "audio/webm" };
+  }
   // MP4 / MOV: ....ftyp
   if (buf.subarray(4, 8).toString("ascii") === "ftyp") {
     return { extension: "mp4", mediaType: "VIDEO", mimeType: "video/mp4" };
@@ -38,7 +58,7 @@ export function inspectMagicBytes(buf: Buffer): ValidatedUpload | null {
 
 export async function saveValidatedUpload(file: File): Promise<{
   url: string;
-  mediaType: "IMAGE" | "VIDEO";
+  mediaType: "IMAGE" | "VIDEO" | "AUDIO";
 }> {
   const arrayBuffer = await file.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);

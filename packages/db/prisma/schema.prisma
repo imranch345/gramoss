@@ -26,6 +26,7 @@ enum MediaType {
 enum NotificationType {
   LIKE
   COMMENT
+  REPOST
   FOLLOW
   FOLLOW_REQUEST
   FOLLOW_ACCEPTED
@@ -77,7 +78,9 @@ model User {
   stories                  Story[]
   storyViews               StoryView[]
   storyHighlights          StoryHighlight[]
+  note                     Note?
   likes                    Like[]
+  reposts                  Repost[]
   comments                 Comment[]
   commentLikes             CommentLike[]
   savedPosts               SavedPost[]
@@ -185,6 +188,7 @@ model Post {
   commentsDisabled      Boolean  @default(false)
   likesCount            Int      @default(0)
   commentsCount         Int      @default(0)
+  repostsCount          Int      @default(0)
   viewsCount            Int      @default(0)
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
@@ -192,6 +196,7 @@ model Post {
   author        User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
   media         MediaItem[]
   likes         Like[]
+  reposts       Repost[]
   comments      Comment[]
   savedBy       SavedPost[]
   hashtags      PostHashtag[]
@@ -264,6 +269,33 @@ model Like {
 
   @@unique([userId, postId])
   @@index([postId])
+}
+
+model Repost {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([postId])
+}
+
+model Note {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  text      String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
 }
 
 model Comment {

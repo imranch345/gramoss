@@ -9,6 +9,23 @@ export interface UserSummary {
   followStatus?: "ACCEPTED" | "PENDING" | null;
 }
 
+export interface NoteDTO {
+  id: string;
+  userId: string;
+  text: string;
+  createdAt: string;
+  expiresAt: string;
+  author: UserSummary;
+}
+
+export interface StoryHighlightDTO {
+  id: string;
+  title: string;
+  coverUrl: string | null;
+  createdAt: string;
+  stories: StoryItemDTO[];
+}
+
 export interface ProfileDetail extends UserSummary {
   bio: string;
   website: string;
@@ -19,6 +36,7 @@ export interface ProfileDetail extends UserSummary {
   isBlocked: boolean;
   isMuted: boolean;
   mutualFollowers: string[];
+  note: NoteDTO | null;
 }
 
 export interface MediaItemDTO {
@@ -57,9 +75,11 @@ export interface PostDTO {
   commentsDisabled: boolean;
   likesCount: number;
   commentsCount: number;
+  repostsCount: number;
   viewsCount: number;
   isLiked: boolean;
   isSaved: boolean;
+  isReposted: boolean;
   createdAt: string;
   media: MediaItemDTO[];
   previewComments: CommentDTO[];
@@ -112,6 +132,7 @@ export interface NotificationDTO {
   type:
     | "LIKE"
     | "COMMENT"
+    | "REPOST"
     | "FOLLOW"
     | "FOLLOW_REQUEST"
     | "FOLLOW_ACCEPTED"
