@@ -13,18 +13,21 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import {
+  formatCompactCount,
   formatRelativeTime,
   IG_COLORS,
   type PostDTO,
   type StoryGroupDTO,
 } from "@gramoss/shared";
 import { apiRequest } from "../../src/lib/api";
+import { SharePostModal } from "../../src/components/SharePostModal";
 
 export default function MobileFeedScreen() {
   const router = useRouter();
   const [posts, setPosts] = useState<PostDTO[]>([]);
   const [stories, setStories] = useState<StoryGroupDTO[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [sharePost, setSharePost] = useState<PostDTO | null>(null);
 
   const loadFeed = useCallback(async () => {
     try {
@@ -71,6 +74,24 @@ export default function MobileFeedScreen() {
       });
       setPosts((prev) =>
         prev.map((p) => (p.id === post.id ? { ...p, isSaved: res.isSaved } : p))
+      );
+    } catch {
+      router.push("/login");
+    }
+  };
+
+  const toggleRepost = async (post: PostDTO) => {
+    try {
+      const res = await apiRequest<{ isReposted: boolean; repostsCount: number }>(
+        `/api/posts/${post.id}/repost`,
+        { method: "POST" }
+      );
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.id === post.id
+            ? { ...p, isReposted: res.isReposted, repostsCount: res.repostsCount }
+            : p
+        )
       );
     } catch {
       router.push("/login");
@@ -167,7 +188,29 @@ export default function MobileFeedScreen() {
                   />
                 </TouchableOpacity>
                 <Ionicons name="chatbubble-outline" size={24} color="#fff" />
-                <Ionicons name="paper-plane-outline" size={24} color="#fff" />
+                <TouchableOpacity
+                  onPress={() => void toggleRepost(item)}
+                  style={styles.repostBtn}
+                >
+                  <Ionicons
+                    name="repeat"
+                    size={24}
+                    color={item.isReposted ? "#0095F6" : "#fff"}
+                  />
+                  {item.repostsCount > 0 ? (
+                    <Text
+                      style={[
+                        styles.repostCount,
+                        item.isReposted && { color: "#0095F6" },
+                      ]}
+                    >
+                      {formatCompactCount(item.repostsCount)}
+                    </Text>
+                  ) : null}
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setSharePost(item)}>
+                  <Ionicons name="paper-plane-outline" size={24} color="#fff" />
+                </TouchableOpacity>
               </View>
               <TouchableOpacity onPress={() => toggleSave(item)}>
                 <Ionicons
@@ -192,6 +235,11 @@ export default function MobileFeedScreen() {
             <Text style={styles.timeText}>{formatRelativeTime(item.createdAt)}</Text>
           </View>
         )}
+      />
+      <SharePostModal
+        post={sharePost}
+        visible={Boolean(sharePost)}
+        onClose={() => setSharePost(null)}
       />
     </SafeAreaView>
   );
@@ -234,7 +282,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingTop: 10,
   },
-  actionsLeft: { flexDirection: "row", gap: 16 },
+  actionsLeft: { flexDirection: "row", alignItems: "center", gap: 16 },
+  repostBtn: { flexDirection: "row", alignItems: "center", gap: 4 },
+  repostCount: { color: "#fff", fontSize: 12, fontWeight: "600" },
   likesText: { color: "#fff", fontWeight: "600", fontSize: 13, paddingHorizontal: 12, marginTop: 6 },
   captionText: { color: "#fff", fontSize: 13, paddingHorizontal: 12, marginTop: 4, lineHeight: 18 },
   timeText: { color: "#A8A8A8", fontSize: 11, paddingHorizontal: 12, marginTop: 4 },

@@ -9,6 +9,7 @@ export default function MobileCreateScreen() {
   const [mediaUrl, setMediaUrl] = useState("");
   const [caption, setCaption] = useState("");
   const [location, setLocation] = useState("");
+  const [taggedPeople, setTaggedPeople] = useState("");
   const [isReel, setIsReel] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -26,12 +27,17 @@ export default function MobileCreateScreen() {
           location: location || undefined,
           aspectRatio: isReel ? "9:16" : "1:1",
           isReel,
+          taggedUsernames: taggedPeople
+            .split(",")
+            .map((u) => u.trim().replace(/^@/, ""))
+            .filter(Boolean),
           media: [{ url: mediaUrl.trim(), type: "IMAGE" }],
         }),
       });
       setMediaUrl("");
       setCaption("");
       setLocation("");
+      setTaggedPeople("");
       router.replace("/(tabs)");
     } catch (err) {
       Alert.alert("Error", err instanceof Error ? err.message : "Could not publish post");
@@ -63,6 +69,14 @@ export default function MobileCreateScreen() {
         onChangeText={setLocation}
         placeholder="Add location"
         placeholderTextColor="#737373"
+        style={styles.input}
+      />
+      <TextInput
+        value={taggedPeople}
+        onChangeText={setTaggedPeople}
+        placeholder="Tag people (comma-separated usernames)"
+        placeholderTextColor="#737373"
+        autoCapitalize="none"
         style={styles.input}
       />
 
